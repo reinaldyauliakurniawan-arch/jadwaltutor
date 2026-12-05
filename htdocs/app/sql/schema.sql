@@ -277,7 +277,7 @@ CREATE TABLE attendances (
   unpaid_by INT UNSIGNED NULL,
   fee_override DECIMAL(12,2) NULL,
   fee DECIMAL(12,2) NULL,
-  pay_status ENUM('paid','salaried','unpaid','no_rate') NULL,
+  pay_status ENUM('paid','salaried','unpaid','no_rate','external') NULL,      -- external: dibayar di spreadsheet sebelum aplikasi
   signed_by INT UNSIGNED NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -317,4 +317,13 @@ CREATE TABLE payroll_periods (
   locked_at DATETIME NOT NULL,
   locked_by INT UNSIGNED NOT NULL,
   FOREIGN KEY (locked_by) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE import_tabs (                           -- impor absensi spreadsheet (sekali jalan saat go-live)
+  tab VARCHAR(100) NOT NULL PRIMARY KEY,
+  ord SMALLINT UNSIGNED NOT NULL,
+  body MEDIUMTEXT NOT NULL,
+  status ENUM('pending','done','failed') NOT NULL DEFAULT 'pending',
+  class_session_id INT UNSIGNED NULL,
+  report TEXT NULL,
+  done_at DATETIME NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

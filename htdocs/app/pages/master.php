@@ -1,7 +1,7 @@
 <?php
 defined('APP') || exit;
 $user = current_user();
-$tab = in_array(input('tab'), ['ruangan', 'program', 'slot', 'jenis', 'sistem'], true) ? input('tab') : 'ruangan';
+$tab = in_array(input('tab'), ['ruangan', 'program', 'slot', 'jenis', 'sistem', 'impor'], true) ? input('tab') : 'ruangan';
 
 function pending_migrations(): array
 {
@@ -125,6 +125,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 });
                 break;
+            case 'import_upload':
+                $f = $_FILES['plan'] ?? null;
+                if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 8 * 1024 * 1024) {
+                    throw new Invalid(['Pilih file rencana_impor.json (maks 8 MB).']);
+                }
+                flash('success', import_upload($user, file_get_contents($f['tmp_name'])) . ' tab siap diimpor. Unduh backup dulu, lalu klik Jalankan impor.');
+                redirect('/master', ['tab' => 'impor']);
+            case 'import_run':
+                [$n, $failed] = import_run($user);
+                $left = (int) val("SELECT COUNT(*) FROM import_tabs WHERE tab <> '#meta' AND status <> 'done'");
+                flash($failed ? 'error' : ($left ? 'warn' : 'success'), "$n tab diimpor." . ($failed ? " Berhenti di tab \"$failed\": lihat laporannya." : ($left ? " Masih $left tab: klik Lanjutkan impor." : ' Semua tab selesai.')));
+                redirect('/master', ['tab' => 'impor']);
             case 'migrate':
                 $ran = [];
                 foreach (pending_migrations() as $file) {
@@ -167,4 +179,7 @@ render('master', [
     'types' => class_types(),
     'pending' => array_map('basename', pending_migrations()),
     'applied' => rows('SELECT * FROM migrations ORDER BY filename'),
+    'import' => $tab === 'impor' && val("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'import_tabs'")
+        ? ['meta' => import_meta(), 'tabs' => rows("SELECT i.tab, i.status, i.report, i.done_at, c.id AS class_id, c.name AS class_name, c.status AS class_status FROM import_tabs i
+            LEFT JOIN class_sessions c ON c.id = i.class_session_id WHERE i.tab <> '#meta' ORDER BY i.ord")] : null,
 ]);

@@ -3,7 +3,7 @@ defined('APP') || exit;
 $rp = fn (float $v) => 'Rp' . fmt_num($v, 0);
 $keep = array_filter(['period' => $period, 'tutor_id' => $f['tutor_id'], 'program_id' => $f['program_id'], 'flag' => $f['flag'], 'q' => $f['q']]);
 $total = array_sum(array_column($atts, 'fee'));
-$PAYBADGE = ['paid' => 'badge-attend', 'salaried' => 'badge-pindah', 'unpaid' => '', 'no_rate' => 'badge-err'];
+$PAYBADGE = ['paid' => 'badge-attend', 'salaried' => 'badge-pindah', 'unpaid' => '', 'no_rate' => 'badge-err', 'external' => ''];
 ?>
 <section class="card stack">
   <form method="get" class="filters">

@@ -1,6 +1,6 @@
 <?php
 defined('APP') || exit;
-$tabs = ['ruangan' => 'Ruangan', 'program' => 'Program', 'slot' => 'Slot tambahan', 'jenis' => 'Kode jenis kelas', 'sistem' => 'Migrasi & backup'];
+$tabs = ['ruangan' => 'Ruangan', 'program' => 'Program', 'slot' => 'Slot tambahan', 'jenis' => 'Kode jenis kelas', 'sistem' => 'Migrasi & backup', 'impor' => 'Impor spreadsheet'];
 $hid = fn (string $action, ?int $id = null) => csrf_field() . '<input type="hidden" name="tab" value="' . e($tab) . '"><input type="hidden" name="action" value="' . $action . '">' . ($id ? '<input type="hidden" name="id" value="' . $id . '">' : '');
 $activeBox = fn (bool $on) => '<label class="check"><input type="checkbox" name="is_active" value="1"' . checked($on) . '>Aktif</label>';
 ?>
@@ -124,6 +124,55 @@ $activeBox = fn (bool $on) => '<label class="check"><input type="checkbox" name=
     <div><button class="btn btn-primary">Simpan</button></div>
   </form>
 </section>
+
+<?php elseif ($tab === 'impor'): ?>
+<section class="card stack">
+  <h2>Impor absensi spreadsheet</h2>
+  <?php if ($import === null): ?>
+    <p class="alert alert-warn">Jalankan migrasi 005 dulu di tab Migrasi &amp; backup.</p>
+  <?php else: ?>
+    <p class="muted">Sekali jalan saat go-live. Rencana dibuat dengan <code>tools/impor_spreadsheet.php</code> dari file Absen Private/Reguler/B2B dan tab Log.
+      Pertemuan sebelum 26 Nov dicatat "Dibayar di spreadsheet" di periode terkunci; pertemuan di Log masuk gaji periode berjalan. Tab yang sudah selesai tidak diimpor ulang.</p>
+    <form method="post" enctype="multipart/form-data" class="row" style="align-items:flex-end"><?= $hid('import_upload') ?>
+      <label class="field"><span>File rencana (JSON)</span><input type="file" name="plan" accept=".json,application/json" required></label>
+      <button class="btn">Unggah rencana</button>
+    </form>
+    <?php if ($import['tabs']):
+      $count = array_count_values(array_column($import['tabs'], 'status')); ?>
+      <p><strong><?= $count['done'] ?? 0 ?></strong> selesai · <strong><?= $count['pending'] ?? 0 ?></strong> menunggu<?= !empty($count['failed']) ? ' · <strong>' . $count['failed'] . '</strong> gagal' : '' ?> dari <?= count($import['tabs']) ?> tab</p>
+      <?php if (($count['done'] ?? 0) < count($import['tabs'])): ?>
+        <form method="post" data-confirm="Jalankan impor? Pastikan backup sudah diunduh."><?= $hid('import_run') ?><button class="btn btn-primary"><?= ($count['done'] ?? 0) ? 'Lanjutkan impor' : 'Jalankan impor' ?></button></form>
+      <?php endif ?>
+    <?php endif ?>
+  <?php endif ?>
+</section>
+<?php if (!empty($import['tabs'])): ?>
+<section class="card stack mt">
+  <h2>Laporan per tab</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Tab</th><th>Kelas</th><th>Status</th><th>Catatan</th></tr></thead>
+    <tbody>
+    <?php foreach ($import['tabs'] as $r): ?>
+      <tr>
+        <td><?= e($r['tab']) ?></td>
+        <td><?= $r['class_id'] ? '<a href="' . e(url('/kelas/' . $r['class_id'])) . '">' . e($r['class_name']) . '</a>' . ($r['class_status'] === 'inactive' ? ' <span class="badge">Selesai</span>' : '') : '—' ?></td>
+        <td><span class="badge<?= $r['status'] === 'done' ? ' badge-attend' : ($r['status'] === 'failed' ? ' badge-err' : '') ?>"><?= e(['done' => 'Selesai', 'pending' => 'Menunggu', 'failed' => 'Gagal'][$r['status']]) ?></span></td>
+        <td class="small"><?= $r['report'] ? nl2br(e($r['report'])) : '' ?></td>
+      </tr>
+    <?php endforeach ?>
+    </tbody>
+  </table></div>
+</section>
+<?php endif ?>
+<?php if (!empty($import['meta'])): ?>
+<section class="card stack mt">
+  <h2>Tidak diimpor</h2>
+  <ul class="small">
+    <?php foreach ($import['meta']['skipped'] as $s): ?><li>Tab <?= e($s['tab']) ?>: <?= e($s['reason']) ?></li><?php endforeach ?>
+    <?php foreach ($import['meta']['log_skipped'] as $s): ?><li>Baris Log <?= e($s['id']) ?><?= $s['date'] ? ' (' . e(fmt_date($s['date'])) . ')' : '' ?>: <?= e($s['reason']) ?></li><?php endforeach ?>
+  </ul>
+</section>
+<?php endif ?>
 
 <?php else: ?>
 <div class="grid-2">

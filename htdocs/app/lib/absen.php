@@ -14,7 +14,7 @@ function pay_type_badge(string $type): string
 {
     return '<span class="badge ' . ['per_meeting' => '', 'salaried' => 'badge-pindah', 'guest' => 'badge-pengganti'][$type] . '">' . e(PAY_TYPE_LABEL[$type]) . '</span>';
 }
-const PAY_LABEL = ['paid' => 'Dibayar', 'salaried' => 'Gaji tetap', 'unpaid' => 'Tidak dibayar', 'no_rate' => 'Tarif belum diisi'];
+const PAY_LABEL = ['paid' => 'Dibayar', 'salaried' => 'Gaji tetap', 'unpaid' => 'Tidak dibayar', 'no_rate' => 'Tarif belum diisi', 'external' => 'Dibayar di spreadsheet'];
 
 // ---------------------------------------------------------------- periode
 

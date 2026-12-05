@@ -1,7 +1,7 @@
 <?php
 defined('APP') || exit;
 $rp = fn (float $v) => 'Rp' . fmt_num($v, 0);
-$PAYBADGE = ['paid' => 'badge-attend', 'salaried' => 'badge-pindah', 'unpaid' => '', 'no_rate' => 'badge-err'];
+$PAYBADGE = ['paid' => 'badge-attend', 'salaried' => 'badge-pindah', 'unpaid' => '', 'no_rate' => 'badge-err', 'external' => ''];
 ?>
 <p><a href="<?= e(url('/absen')) ?>">← Absen</a></p>
 <section class="card stack">
