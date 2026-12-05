@@ -315,3 +315,61 @@ function import_tab(array $actor, array $meta, array $t): array
     array_unshift($report, "$n pertemuan diimpor ($current masuk gaji " . period_label($meta['current_period']) . '), ' . count($sid) . ' siswa.');
     return [$classId, $report];
 }
+
+/**
+ * Impor program, tarif tutor, dan tutor gaji tetap dari rencana tools/impor_erp.php. Bisa diulang:
+ * program yang kodenya sudah ada tidak diubah, tarif pada tanggal berlaku yang sama ditimpa.
+ * @return list<string> laporan
+ */
+function import_erp(array $actor, string $json): array
+{
+    if ($actor['role'] !== 'admin') {
+        throw new Forbidden();
+    }
+    $plan = json_decode($json, true);
+    if (!is_array($plan) || !isset($plan['programs'], $plan['rates'], $plan['salaried'])) {
+        throw new Invalid(['File bukan rencana tarif ERP yang valid (buat dengan tools/impor_erp.php).']);
+    }
+    $from = period_range(period_of(today()))[0]; // berlaku sejak awal periode gaji berjalan
+    return tx(function () use ($actor, $plan, $from) {
+        $report = [];
+        $newPrograms = 0;
+        foreach ($plan['programs'] as $p) {
+            if (!preg_match('/^[A-Z0-9]{1,10}$/', $p['code'])) {
+                throw new Invalid(["Kode program {$p['code']} tidak valid."]);
+            }
+            if (!val('SELECT 1 FROM programs WHERE code = ?', [$p['code']])) {
+                $id = insert('programs', ['code' => $p['code'], 'name' => mb_substr($p['name'], 0, 100), 'is_active' => 1]);
+                audit('create', 'program', (string) $id, actor_label($actor) . " menambah program {$p['code']} ({$p['name']}) dari ERP", null, ['code' => $p['code'], 'name' => $p['name']], null);
+                $newPrograms++;
+            }
+        }
+        $programs = array_column(rows('SELECT id, code FROM programs'), 'id', 'code');
+        $tutors = array_column(rows('SELECT t.id, u.name FROM tutors t JOIN users u ON u.id = t.user_id'), 'id', 'name');
+        $missing = [];
+        $n = 0;
+        foreach ($plan['rates'] as $r) {
+            if (!isset($tutors[$r['tutor']])) {
+                $missing[$r['tutor']] = true;
+                continue;
+            }
+            q('INSERT INTO tutor_rates (tutor_id, program_id, rate, valid_from, created_by) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE rate = VALUES(rate), created_by = VALUES(created_by)',
+                [$tutors[$r['tutor']], $programs[$r['program']] ?? throw new Invalid(["Program {$r['program']} tidak ada."]), (int) $r['rate'], $from, $actor['id']]);
+            $n++;
+        }
+        foreach ($plan['salaried'] as $s) {
+            if (!isset($tutors[$s['tutor']])) {
+                $missing[$s['tutor']] = true;
+                continue;
+            }
+            q("UPDATE tutors SET pay_type = 'salaried', salaried_since = ?, salaried_until = ? WHERE id = ?", [$s['since'], $s['until'], $tutors[$s['tutor']]]);
+            $report[] = "{$s['tutor']}: gaji tetap" . ($s['since'] ? ' sejak ' . fmt_date($s['since']) : '') . '.';
+        }
+        audit('import', 'tutor_rate', null, actor_label($actor) . " mengimpor tarif ERP: $newPrograms program baru, $n tarif berlaku " . fmt_date($from), null, ['programs' => $newPrograms, 'rates' => $n], null);
+        array_unshift($report, "$newPrograms program baru, $n tarif tutor berlaku sejak " . fmt_date($from) . '.');
+        if ($missing) {
+            $report[] = 'Tutor ERP yang tidak ada di schedulejs (tarifnya dilewati): ' . implode(', ', array_keys($missing)) . '.';
+        }
+        return $report;
+    });
+}

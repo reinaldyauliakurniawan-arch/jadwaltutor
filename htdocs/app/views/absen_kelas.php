@@ -175,7 +175,9 @@ $cols = range($before + 1, max($before + 1, $lastCol));
   <?php if ($packages): ?>
     <div class="table-wrap"><table class="table">
       <thead><tr><th>#</th><th>Program</th><th class="num">Pertemuan</th><th>Catatan</th><th>Dibuat</th></tr></thead>
-      <tbody><?php foreach ($packages as $i => $k): ?><tr><td><?= $i === 0 ? 'Paket awal' : 'Perpanjangan ' . $i ?></td><td><?= e($k['program_code'] . ' — ' . $k['program_name']) ?></td><td class="num"><?= (int) $k['meetings'] ?></td><td><?= e($k['notes'] ?? '') ?></td><td class="small"><?= e($k['creator_name']) ?> · <?= e(fmt_datetime($k['created_at'])) ?></td></tr><?php endforeach ?></tbody>
+      <tbody><?php foreach ($packages as $i => $k): ?><tr><td><?= $i === 0 ? 'Paket awal' : 'Perpanjangan ' . $i ?></td><td><form method="post" class="row"><?= csrf_field() ?><input type="hidden" name="action" value="package_program"><input type="hidden" name="package_id" value="<?= (int) $k['id'] ?>">
+            <select name="program_id" aria-label="Program paket <?= $i + 1 ?>"><?php foreach ($programs as $p): ?><option value="<?= (int) $p['id'] ?>"<?= selected($p['id'], $k['program_id']) ?>><?= e($p['name']) ?> (<?= e($p['code']) ?>)</option><?php endforeach ?></select>
+            <button class="btn btn-sm">Ganti</button></form></td><td class="num"><?= (int) $k['meetings'] ?></td><td><?= e($k['notes'] ?? '') ?></td><td class="small"><?= e($k['creator_name']) ?> · <?= e(fmt_datetime($k['created_at'])) ?></td></tr><?php endforeach ?></tbody>
     </table></div>
   <?php else: ?><p class="muted">Belum ada paket. Isi paket awal supaya jumlah meetings dan program per pertemuan jelas.</p><?php endif ?>
   <div class="grid-2">

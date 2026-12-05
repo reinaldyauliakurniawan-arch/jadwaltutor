@@ -132,6 +132,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 flash('success', import_upload($user, file_get_contents($f['tmp_name'])) . ' tab siap diimpor. Unduh backup dulu, lalu klik Jalankan impor.');
                 redirect('/master', ['tab' => 'impor']);
+            case 'import_erp':
+                $f = $_FILES['plan'] ?? null;
+                if (!$f || $f['error'] !== UPLOAD_ERR_OK || $f['size'] > 4 * 1024 * 1024) {
+                    throw new Invalid(['Pilih file rencana_erp.json (maks 4 MB).']);
+                }
+                flash('success', implode(' ', import_erp($user, file_get_contents($f['tmp_name']))));
+                redirect('/master', ['tab' => 'impor']);
             case 'import_run':
                 [$n, $failed] = import_run($user);
                 $left = (int) val("SELECT COUNT(*) FROM import_tabs WHERE tab <> '#meta' AND status <> 'done'");

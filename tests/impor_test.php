@@ -116,3 +116,31 @@ test('impor spreadsheet: nama panggilan dipasangkan, kelas yang paketnya penuh d
     $cls = row('SELECT status, end_date FROM class_sessions WHERE id = ?', [$a]);
     check($cls['status'] === 'inactive' && $cls['end_date'] === max($date, add_days(today(), -150)), 'kelas dengan paket penuh diselesaikan');
 });
+
+test('impor tarif ERP: program baru, tarif berlaku periode berjalan, gaji tetap; ganti program paket memindahkan pertemuan periode terbuka', function () {
+    [$admin, $rei, $sandy, $a] = impor_world();
+    $plan = json_encode(['programs' => [['code' => 'ESPF1', 'name' => 'ESP Flash 1 person', 'existing' => false], ['code' => 'IELTS', 'name' => 'IELTS', 'existing' => true]],
+        'rates' => [['tutor' => 'Reinaldy Aulia Kurniawan', 'program' => 'ESPF1', 'rate' => 60000], ['tutor' => 'Orang Lain', 'program' => 'ESPF1', 'rate' => 50000]],
+        'salaried' => [['tutor' => 'Sandrina WD', 'since' => '2026-09-01', 'until' => null]]]);
+    $report = import_erp($admin, $plan);
+    check(str_contains($report[0], '1 program baru, 1 tarif'), 'ringkasan: ' . $report[0]);
+    check(has_msg($report, 'Orang Lain'), 'tutor ERP yang tidak ada dilaporkan');
+    check(val("SELECT pay_type FROM tutors WHERE id = ?", [$sandy['tutor_id']]) === 'salaried', 'gaji tetap dari ERP');
+    $esp = program('ESPF1');
+    check(rate_at(load_rates([$rei['tutor_id']]), $rei['tutor_id'], $esp, today()) === 60000.0, 'tarif berlaku hari ini');
+    check(import_erp($admin, $plan)[0] === '0 program baru, 1 tarif tutor berlaku sejak ' . fmt_date(period_range(period_of(today()))[0]) . '.', 'impor ulang tidak menggandakan program');
+
+    // Paket hasil impor (program lama) diganti ke paket ERP: pertemuan periode terbuka ikut, periode terkunci tidak.
+    add_package($admin, $a, program('IELTS'), 20, '');
+    $ids = array_map('intval', array_column(rows('SELECT student_id FROM class_session_student WHERE class_session_id = ?', [$a]), 'student_id'));
+    $old = sign_meeting($admin, $a, sign_in($ids, ['date' => add_days(today(), -1), 'tutor_id' => $rei['tutor_id']]));
+    $lockedId = insert('attendances', ['class_session_id' => $a, 'meeting_no' => 9, 'date' => '2025-01-10', 'period' => '2025-01', 'tutor_id' => $rei['tutor_id'], 'program_id' => program('IELTS'),
+        'fee' => 0, 'pay_status' => 'external', 'signed_by' => $rei['id']]);
+    insert('payroll_periods', ['period' => '2025-01', 'locked_at' => '2025-01-26 00:00:00', 'locked_by' => $admin['id']]);
+    set_package_program($admin, (int) val('SELECT id FROM class_packages WHERE class_session_id = ?', [$a]), $esp);
+    check((int) val('SELECT program_id FROM attendances WHERE id = ?', [$old]) === $esp, 'pertemuan periode terbuka pindah program');
+    check((int) val('SELECT program_id FROM attendances WHERE id = ?', [$lockedId]) === program('IELTS'), 'pertemuan periode terkunci tetap');
+    check((int) val('SELECT program_id FROM class_sessions WHERE id = ?', [$a]) === $esp, 'program kelas ikut paket terakhir');
+    check(with_fees([row('SELECT a.*, t.pay_type, t.salaried_since, t.salaried_until FROM attendances a JOIN tutors t ON t.id = a.tutor_id WHERE a.id = ?', [$old])])[0]['fee'] === 60000.0, 'fee memakai tarif ERP');
+    check(forbidden(fn () => set_package_program($rei, 1, $esp)) && forbidden(fn () => import_erp($rei, $plan)), 'hanya admin');
+});

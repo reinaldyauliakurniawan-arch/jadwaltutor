@@ -124,6 +124,39 @@ function add_package(array $actor, int $classId, int $programId, int $meetings, 
     });
 }
 
+/** Ganti program satu paket; pertemuan paket itu di periode yang belum dikunci ikut pindah program (tarifnya ikut). */
+function set_package_program(array $actor, int $packageId, int $programId): void
+{
+    if ($actor['role'] !== 'admin') {
+        throw new Forbidden();
+    }
+    if (!val('SELECT 1 FROM programs WHERE id = ? AND is_active = 1', [$programId])) {
+        throw new Invalid([err('program_id', 'Pilih program yang aktif.')]);
+    }
+    tx(function () use ($actor, $packageId, $programId) {
+        $k = row('SELECT * FROM class_packages WHERE id = ? FOR UPDATE', [$packageId]) ?? throw new Invalid(['Paket tidak ditemukan.']);
+        if ((int) $k['program_id'] === $programId) {
+            return;
+        }
+        $c = row('SELECT * FROM class_sessions WHERE id = ? FOR UPDATE', [$k['class_session_id']]);
+        q('UPDATE class_packages SET program_id = ? WHERE id = ?', [$programId, $packageId]);
+        $packages = class_packages((int) $c['id']);
+        if ((int) end($packages)['id'] === $packageId) {
+            q('UPDATE class_sessions SET program_id = ? WHERE id = ?', [$programId, $c['id']]);
+        }
+        $moved = 0;
+        foreach (rows('SELECT id, meeting_no, period, program_id FROM attendances WHERE class_session_id = ?', [$c['id']]) as $a) {
+            [$pid, $extra] = program_for_meeting($c, $packages, (int) $a['meeting_no']);
+            if (!period_locked($a['period']) && (int) $a['program_id'] !== $pid) {
+                q('UPDATE attendances SET program_id = ?, is_extra = ? WHERE id = ?', [$pid, (int) $extra, $a['id']]);
+                $moved++;
+            }
+        }
+        [$from, $to] = [val('SELECT code FROM programs WHERE id = ?', [$k['program_id']]), val('SELECT code FROM programs WHERE id = ?', [$programId])];
+        audit('update', 'class_package', (string) $c['id'], actor_label($actor) . " mengganti program paket kelas {$c['name']}: $from → $to ($moved pertemuan ikut pindah)", ['program' => $from], ['program' => $to, 'attendances' => $moved], null);
+    });
+}
+
 function set_meetings_before(array $actor, int $classId, int $n): void
 {
     if ($actor['role'] !== 'admin') {

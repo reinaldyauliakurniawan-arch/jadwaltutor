@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'update' => (update_attendance($user, $attId, $in) ?? 'Perubahan absen disimpan.'),
             'cancel' => (cancel_attendance($user, $attId) ?? 'Tanda tangan dibatalkan.'),
             'unpaid' => (adjust_pay($user, $attId, input('fee_override'), input('reason')) ?? 'Status bayar disimpan.'),
+            'package_program' => (set_package_program($user, input_int('package_id') ?? 0, input_int('program_id') ?? 0) ?? 'Program paket diganti.'),
             'package' => (add_package($user, $id, input_int('program_id') ?? 0, input_int('meetings') ?? 0, input('notes')) ?? 'Paket pertemuan ditambahkan.'),
             'before' => (set_meetings_before($user, $id, input_int('meetings_before') ?? -1) ?? 'Jumlah pertemuan sebelum aplikasi disimpan.'),
             default => abort(400, 'Aksi tidak dikenal.'),

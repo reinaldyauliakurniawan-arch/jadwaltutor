@@ -146,6 +146,17 @@ $activeBox = fn (bool $on) => '<label class="check"><input type="checkbox" name=
     <?php endif ?>
   <?php endif ?>
 </section>
+<?php if ($import !== null): ?>
+<section class="card stack mt">
+  <h2>Impor tarif ERP</h2>
+  <p class="muted">Program (paket ERP), tarif tutor per program, dan tutor gaji tetap dari <code>tools/impor_erp.php</code>. Tarif berlaku sejak awal periode gaji berjalan; bisa diulang.
+    Setelah itu ganti program paket tiap kelas aktif di halaman absen kelas supaya tarifnya terpakai.</p>
+  <form method="post" enctype="multipart/form-data" class="row" style="align-items:flex-end"><?= $hid('import_erp') ?>
+    <label class="field"><span>File rencana tarif (JSON)</span><input type="file" name="plan" accept=".json,application/json" required></label>
+    <button class="btn">Impor tarif</button>
+  </form>
+</section>
+<?php endif ?>
 <?php if (!empty($import['tabs'])): ?>
 <section class="card stack mt">
   <h2>Laporan per tab</h2>
