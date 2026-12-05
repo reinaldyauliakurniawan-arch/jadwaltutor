@@ -20,6 +20,7 @@
       </div>
       <div><button class="btn btn-primary">Simpan</button></div>
     </form>
+    <p>Jenis tutor: <?= pay_type_badge($tutor['pay_type']) ?> <a class="small" href="<?= e(url('/tarif', ['tutor_id' => $tutor['id']])) ?>">Ubah jenis & tarif</a></p>
     <div class="row">
       <form method="post" data-confirm="Reset password <?= e($tutor['name']) ?>? Password lama tidak berlaku lagi.">
         <?= csrf_field() ?><input type="hidden" name="action" value="reset"><button class="btn"><?= icon('key') ?>Reset password</button>

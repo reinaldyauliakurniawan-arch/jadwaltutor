@@ -1,20 +1,19 @@
 <?php
 defined('APP') || exit;
 $rp = fn (float $v) => 'Rp' . fmt_num($v, 0);
-$payLabel = fn (array $t) => $t['pay_type'] === 'salaried'
-    ? 'Gaji tetap' . ($t['salaried_since'] ? ' sejak ' . fmt_date($t['salaried_since']) : '') . ($t['salaried_until'] ? ' s.d. ' . fmt_date($t['salaried_until']) : '')
-    : ($t['pay_type'] === 'guest' ? 'Tutor tamu · fee manual' : 'Per pertemuan');
+$payLabel = fn (array $t) => pay_type_badge($t['pay_type'])
+    . ($t['salaried_since'] ? ' <span class="small muted">sejak ' . e(fmt_date($t['salaried_since'])) . '</span>' : '') . ($t['salaried_until'] ? ' <span class="small muted">s.d. ' . e(fmt_date($t['salaried_until'])) . '</span>' : '');
 ?>
 <?php if (!$tutor): ?>
 <p class="page-intro muted">Tarif berlaku per tutor per program mulai tanggal tertentu. Fee tiap pertemuan memakai tarif yang berlaku pada <strong>tanggal pertemuan</strong>. Periode yang sudah dikunci tidak ikut berubah.</p>
 <section class="card">
   <div class="card-head"><h2>Tutor</h2><input type="search" placeholder="Cari tutor" aria-label="Cari tutor" data-filter-table="tarif-tutors"></div>
   <div class="table-wrap mt"><table class="table" id="tarif-tutors">
-    <thead><tr><th>Nama</th><th>Jenis gaji</th><th class="num">Program bertarif</th><th></th></tr></thead>
+    <thead><tr><th>Nama</th><th>Jenis tutor</th><th class="num">Program bertarif</th><th></th></tr></thead>
     <tbody><?php foreach ($tutors as $t): ?>
       <tr data-name="<?= e(mb_strtolower($t['name'])) ?>" class="<?= $t['status'] === 'active' ? '' : 'inactive' ?>">
         <td><?= e($t['name']) ?><?= $t['status'] === 'active' ? '' : ' <span class="badge">Nonaktif</span>' ?></td>
-        <td><?= e($payLabel($t)) ?></td>
+        <td><?= $payLabel($t) ?></td>
         <td class="num"><?= (int) $t['rate_count'] ?: '<span class="badge badge-err">0</span>' ?></td>
         <td><a class="btn btn-sm" href="<?= e(url('/tarif', ['tutor_id' => $t['id']])) ?>"><?= icon('pencil', 'icon icon-sm') ?>Atur</a></td>
       </tr>
@@ -37,10 +36,10 @@ $payLabel = fn (array $t) => $t['pay_type'] === 'salaried'
 <?php endif ?>
 
 <section class="card stack" aria-labelledby="pay-h">
-  <h2 id="pay-h">Jenis gaji</h2>
-  <p class="small muted">Tutor gaji tetap tetap absen seperti biasa; pertemuannya tercatat di rekap dengan fee 0 (gaji bulanan dihitung di luar aplikasi). Tutor tamu tidak perlu mengisi availability dan tidak masuk okupansi; fee-nya diisi manual per pertemuan di Rekap gaji → Detail (kalau ada tarif, tarif dipakai selama fee manual kosong).</p>
+  <h2 id="pay-h">Jenis tutor</h2>
+  <p class="small muted">Freelance dibayar per pertemuan sesuai tarif di bawah. Tutor gaji tetap tetap absen seperti biasa; pertemuannya tercatat di rekap dengan fee 0 (gaji bulanan dihitung di luar aplikasi). Tutor tamu tidak perlu mengisi availability dan tidak masuk okupansi; fee-nya diisi manual per pertemuan di Rekap gaji → Detail (kalau ada tarif, tarif dipakai selama fee manual kosong).</p>
   <form method="post" class="filters"><?= csrf_field() ?><input type="hidden" name="action" value="pay_type"><input type="hidden" name="tutor_id" value="<?= (int) $tutor['id'] ?>">
-    <label class="field"><span>Jenis</span><select name="pay_type"><option value="per_meeting"<?= selected('per_meeting', $tutor['pay_type']) ?>>Per pertemuan</option><option value="salaried"<?= selected('salaried', $tutor['pay_type']) ?>>Gaji tetap</option><option value="guest"<?= selected('guest', $tutor['pay_type']) ?>>Tutor tamu</option></select></label>
+    <label class="field"><span>Jenis</span><select name="pay_type"><option value="per_meeting"<?= selected('per_meeting', $tutor['pay_type']) ?>>Freelance (per pertemuan)</option><option value="salaried"<?= selected('salaried', $tutor['pay_type']) ?>>Gaji tetap</option><option value="guest"<?= selected('guest', $tutor['pay_type']) ?>>Tutor tamu</option></select></label>
     <label class="field"><span>Gaji tetap sejak (opsional)</span><input type="date" name="salaried_since" value="<?= e($tutor['salaried_since'] ?? '') ?>"></label>
     <label class="field"><span>Sampai (opsional)</span><input type="date" name="salaried_until" value="<?= e($tutor['salaried_until'] ?? '') ?>"></label>
     <button class="btn btn-primary">Simpan</button>

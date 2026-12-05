@@ -6,7 +6,13 @@ defined('APP') || exit;
 // Periode gaji 26 s.d. 25: periode '2026-12' = 26 Nov – 25 Des 2026. Periode terkunci membekukan fee & status bayar.
 
 const ATT_STATUS = ['present' => 'Hadir', 'permitted' => 'Izin', 'absent' => 'Absen'];
-const PAY_TYPE_LABEL = ['per_meeting' => 'per pertemuan', 'salaried' => 'gaji tetap', 'guest' => 'tutor tamu (fee manual)'];
+const PAY_TYPE_LABEL = ['per_meeting' => 'Freelance', 'salaried' => 'Gaji tetap', 'guest' => 'Tamu'];
+
+/** Badge jenis tutor (Freelance / Gaji tetap / Tamu) untuk tabel admin. */
+function pay_type_badge(string $type): string
+{
+    return '<span class="badge ' . ['per_meeting' => '', 'salaried' => 'badge-pindah', 'guest' => 'badge-pengganti'][$type] . '">' . e(PAY_TYPE_LABEL[$type]) . '</span>';
+}
 const PAY_LABEL = ['paid' => 'Dibayar', 'salaried' => 'Gaji tetap', 'unpaid' => 'Tidak dibayar', 'no_rate' => 'Tarif belum diisi'];
 
 // ---------------------------------------------------------------- periode
@@ -389,6 +395,9 @@ function set_fee_override(array $actor, int $id, string $fee): void
     if ($fee !== '' && (!ctype_digit($fee) || strlen($fee) > 9)) {
         throw new Invalid([err('fee_override', 'Fee manual harus angka rupiah, mis. 150000.')]);
     }
+    if ($fee !== '' && (int) $fee === 0) {
+        throw new Invalid([err('fee_override', 'Fee manual tidak boleh 0. Kalau pertemuan ini tidak dibayar, isi alasan tidak dibayar.')]);
+    }
     $value = $fee === '' ? null : (float) $fee;
     tx(function () use ($actor, $id, $value) {
         $a = lock_attendance($actor, $id);
@@ -520,7 +529,8 @@ function save_rate(array $actor, int $tutorId, int $programId, string $rate, str
     });
 }
 
-function save_pay_type(array $actor, int $tutorId, string $type, string $since, string $until): void
+/** @return string|null peringatan untuk admin */
+function save_pay_type(array $actor, int $tutorId, string $type, string $since, string $until): ?string
 {
     if ($actor['role'] !== 'admin') {
         throw new Forbidden();
@@ -541,14 +551,16 @@ function save_pay_type(array $actor, int $tutorId, string $type, string $since, 
         throw new Invalid($errors);
     }
     $new = ['pay_type' => $type, 'salaried_since' => $type === 'salaried' ? ($since ?: null) : null, 'salaried_until' => $type === 'salaried' ? ($until ?: null) : null];
-    tx(function () use ($actor, $tutorId, $new) {
+    return tx(function () use ($actor, $tutorId, $new) {
         $t = row('SELECT t.pay_type, t.salaried_since, t.salaried_until, u.name FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.id = ? FOR UPDATE', [$tutorId]) ?? throw new Invalid(['Tutor tidak ditemukan.']);
         [$b, $a] = diff_cols(array_intersect_key($t, $new), $new);
         if (!$a) {
-            return;
+            return null;
         }
         q('UPDATE tutors SET pay_type = ?, salaried_since = ?, salaried_until = ? WHERE id = ?', [...array_values($new), $tutorId]);
-        audit('update', 'tutor', (string) $tutorId, actor_label($actor) . " mengubah jenis gaji {$t['name']} menjadi " . PAY_TYPE_LABEL[$new['pay_type']], $b, $a, $tutorId);
+        audit('update', 'tutor', (string) $tutorId, actor_label($actor) . " mengubah jenis tutor {$t['name']} menjadi " . PAY_TYPE_LABEL[$new['pay_type']], $b, $a, $tutorId);
+        $n = $t['pay_type'] === 'guest' && $new['pay_type'] !== 'guest' ? count(active_classes_of_tutor($tutorId)) : 0;
+        return $n ? "{$t['name']} masih mengajar $n kelas aktif yang dijadwalkan tanpa availability. Isi availability-nya dulu sebelum mengubah jadwal kelas itu, kalau tidak perubahan jadwal akan ditolak." : null;
     });
 }
 

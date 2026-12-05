@@ -31,7 +31,7 @@ function current_user(): ?array
     if ($user === false) {
         $user = null;
         if (!empty($_SESSION['uid'])) {
-            $user = row('SELECT u.id, u.name, u.username, u.role, u.must_change_password, t.id AS tutor_id
+            $user = row('SELECT u.id, u.name, u.username, u.role, u.must_change_password, t.id AS tutor_id, t.pay_type
                 FROM users u LEFT JOIN tutors t ON t.user_id = u.id WHERE u.id = ? AND u.is_active = 1', [$_SESSION['uid']]);
             if ($user) {
                 $user['tutor_id'] = $user['tutor_id'] ? (int) $user['tutor_id'] : null;

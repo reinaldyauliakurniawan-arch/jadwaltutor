@@ -134,7 +134,7 @@ test('tutor tamu: tanpa availability, tidak direkomendasikan, fee manual mengala
     $in = class_input(['name' => 'Workshop', 'class_type' => 'semi-private', 'tutor_id' => $g['tutor_id'], 'students' => [make_student('Cici'), make_student('Dodi')],
         'rows' => [['day' => 'Kamis', 'time_block' => '14:30-16:00', 'classroom_id' => room('Oxford')]]]);
     check(create_class($admin, $in) > 0, 'tamu dijadwalkan tanpa availability');
-    $rec = recommend_tutors($in);
+    $rec = recommend_tutors($in + ['from' => today()]);
     check(!in_array($g['tutor_id'], array_column([...$rec['fit'], ...$rec['unfit']], 'id'), true), 'tamu tidak masuk rekomendasi');
 
     $id = sign_meeting(act_as($g), $cid, sign_in([$s1, $s2]));
@@ -149,4 +149,9 @@ test('tutor tamu: tanpa availability, tidak direkomendasikan, fee manual mengala
     adjust_pay($admin, $id, '', '');
     check($fee()['fee'] === 50000.0, 'kosongkan = kembali ke tarif');
     check(forbidden(fn () => set_fee_override(act_as($g), $id, '1')), 'tutor tidak bisa isi fee manual');
+    act_as($admin);
+    check(has_msg(invalid(fn () => set_fee_override($admin, $id, '0')), 'tidak boleh 0'), 'fee manual 0 ditolak');
+    $warn = save_pay_type($admin, $g['tutor_id'], 'per_meeting', '', '');
+    check($warn !== null && str_contains($warn, '1 kelas aktif'), 'tamu jadi freelance dengan kelas aktif diberi peringatan');
+    check(save_pay_type($admin, $t['tutor_id'], 'salaried', '', '') === null, 'tutor biasa tidak diberi peringatan');
 });

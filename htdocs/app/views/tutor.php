@@ -22,11 +22,12 @@ defined('APP') || exit;
   </div>
   <div class="table-wrap">
     <table class="table" id="tutor-table">
-      <thead><tr><th>Nama</th><th>Username</th><th>Gender</th><th>Persona</th><th class="num">Kelas aktif</th><th class="num">Occupancy 4 mgg</th><th>Preferensi</th><th>Status</th></tr></thead>
+      <thead><tr><th>Nama</th><th>Jenis</th><th>Username</th><th>Gender</th><th>Persona</th><th class="num">Kelas aktif</th><th class="num">Occupancy 4 mgg</th><th>Preferensi</th><th>Status</th></tr></thead>
       <tbody>
       <?php foreach ($tutors as $t): ?>
         <tr class="<?= $t['status'] === 'active' ? '' : 'inactive' ?>" data-name="<?= e(mb_strtolower($t['name'])) ?>">
-          <td><a href="<?= e(url('/tutor/' . $t['id'])) ?>"><?= e($t['name']) ?></a><?= $t['pay_type'] === 'guest' ? ' <span class="badge badge-pindah">Tamu</span>' : '' ?></td>
+          <td><a href="<?= e(url('/tutor/' . $t['id'])) ?>"><?= e($t['name']) ?></a></td>
+          <td><?= pay_type_badge($t['pay_type']) ?></td>
           <td><?= e($t['username']) ?></td>
           <td<?= $t['gender'] ? '' : ' class="muted"' ?>><?= e(gender_label($t['gender'], true)) ?></td>
           <td><?= e($t['persona'] ?? '') ?></td>

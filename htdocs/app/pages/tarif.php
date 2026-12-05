@@ -8,8 +8,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = input('action');
     try {
         if ($action === 'pay_type') {
-            save_pay_type($user, $tid ?? 0, input('pay_type'), input('salaried_since'), input('salaried_until'));
-            flash('success', 'Jenis gaji disimpan.');
+            $warn = save_pay_type($user, $tid ?? 0, input('pay_type'), input('salaried_since'), input('salaried_until'));
+            $warn ? flash('warn', 'Jenis tutor disimpan. ' . $warn) : flash('success', 'Jenis tutor disimpan.');
             redirect('/tarif', ['tutor_id' => $tid]);
         }
         if ($action === 'rate') {

@@ -12,6 +12,9 @@ $menu = $user['role'] === 'admin'
         ['/absen', 'Absen', 'clipboard-check'], ['/jadwal', 'Jadwal saya', 'calendar'], ['/availability', 'Availability', 'calendar-check'], ['/ruangan', 'Booking ruangan', 'door'],
         ['/preferensi', 'Preferensi', 'sliders'], ['/audit', 'Riwayat perubahan', 'history'],
     ];
+if (($user['pay_type'] ?? '') === 'guest') {
+    $menu = array_values(array_filter($menu, fn ($m) => $m[0] !== '/availability')); // tutor tamu tidak mengisi availability
+}
 $unread = unread_count($user['id']);
 $flash = take_flash();
 $secret = take_secret();
