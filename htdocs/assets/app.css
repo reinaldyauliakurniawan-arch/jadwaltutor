@@ -326,3 +326,47 @@ a.card { text-decoration: none; color: inherit; } a.card:hover { border-color: v
 .needs { display: inline-flex; align-items: flex-start; gap: 4px; font-size: 12px; color: var(--text); background: var(--surface-2); border-radius: var(--r-cell); padding: 2px 6px; }
 .needs .icon { width: 13px; height: 13px; margin-top: 2px; color: var(--text-muted); }
 .status-legend { display: flex; flex-wrap: wrap; gap: var(--space-md) var(--space-lg); align-items: center; font-size: 12px; color: var(--text-muted); }
+
+/* ---- Absensi */
+.absen-meta { display: grid; gap: var(--space-lg) var(--space-2xl); grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin: 0; }
+.absen-form .btn-primary { white-space: normal; height: auto; min-height: var(--control-h); text-align: left; }
+.absen-meta dt { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+.absen-meta dd { margin: 2px 0 0; font-weight: 500; }
+.absen-layout { display: grid; gap: var(--space-xl); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1200px) { .absen-layout { grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); align-items: start; } .absen-form { position: sticky; top: 72px; } }
+.att-students { border: 1px solid var(--border); border-radius: var(--r-btn); padding: var(--space-md) var(--space-lg); margin: 0; }
+.att-students legend { font-weight: 600; padding: 0 4px; }
+.att-row { display: grid; grid-template-columns: 1fr; gap: 4px; padding: var(--space-md) 0; border-bottom: 1px solid var(--border); }
+.att-row:last-of-type { border-bottom: 0; }
+.att-name { font-weight: 600; }
+.att-row .check { min-height: 32px; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-btn); overflow: hidden; width: max-content; }
+.seg label { position: relative; cursor: pointer; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 500; color: var(--text-muted); border-right: 1px solid var(--border-strong); transition: background .15s var(--ease); }
+.seg label:last-child span { border-right: 0; }
+.seg input:checked + span { background: var(--brand-700); color: var(--on-brand); }
+.seg input:focus-visible + span { outline: 2px solid var(--brand-500); outline-offset: -2px; }
+@media (pointer: fine) { .seg span { min-height: 34px; } }
+.att-grid { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; min-width: 100%; }
+.att-grid th, .att-grid td { border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); padding: 6px 8px; text-align: center; vertical-align: middle; white-space: nowrap; background: var(--surface); }
+.att-grid thead th, .att-grid thead td { background: var(--surface-2); font-size: 12px; position: sticky; top: 0; z-index: 2; }
+.att-grid thead tr:nth-child(2) th, .att-grid thead tr:nth-child(2) td { top: 33px; }
+.att-grid .att-first { position: sticky; left: 0; z-index: 3; text-align: left; min-width: 150px; background: var(--surface-2); font-weight: 600; }
+.att-grid tbody .att-first { background: var(--surface); }
+.att-grid .pkg-start { border-left: 3px solid var(--brand-500); }
+.att-grid .att-next { background: var(--brand-50); }
+.att-grid .att-before { color: var(--text-muted); background: var(--surface-2); }
+.att-cell { min-width: 44px; font-weight: 600; }
+.att-cell.st-present { color: var(--ok-fg); }
+.att-cell.st-permitted { color: var(--warn-fg); }
+.att-cell.st-absent { color: var(--err-fg); }
+.att-sign td { white-space: normal; min-width: 110px; text-align: left; }
+.att-sign .badge { margin-top: 2px; }
+.att-material td { white-space: normal; max-width: 160px; }
+.gse-dot { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-left: 3px; border-radius: 50%; background: var(--info-bg); color: var(--info-fg); font-size: 10px; font-weight: 700; vertical-align: middle; }
+.rekap-tutor td { border-top: 2px solid var(--border-strong); }
+.rekap-total td { font-weight: 700; background: var(--surface-2); }
+#rate-table form.row { flex-wrap: nowrap; gap: 6px; }
+#rate-table input[name="rate"] { width: 110px; }
+#rate-table input[type="date"] { width: 150px; }

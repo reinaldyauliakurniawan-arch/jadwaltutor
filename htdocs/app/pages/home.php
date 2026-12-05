@@ -1,3 +1,3 @@
 <?php
 defined('APP') || exit;
-redirect(is_admin() ? '/dashboard' : '/jadwal');
+redirect(is_admin() ? '/dashboard' : '/absen');

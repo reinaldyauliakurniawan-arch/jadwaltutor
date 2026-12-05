@@ -4,12 +4,12 @@ defined('APP') || exit;
 $path = '/' . trim(substr(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), strlen(BASE_PATH)), '/');
 $menu = $user['role'] === 'admin'
     ? [
-        ['/dashboard', 'Dashboard', 'dashboard'], ['/availability', 'Availability', 'calendar-check'], ['/jadwal', 'Jadwal', 'calendar'],
+        ['/dashboard', 'Dashboard', 'dashboard'], ['/absen', 'Absen', 'clipboard-check'], ['/rekap', 'Rekap gaji', 'wallet'], ['/tarif', 'Tarif tutor', 'tag'], ['/availability', 'Availability', 'calendar-check'], ['/jadwal', 'Jadwal', 'calendar'],
         ['/ruangan', 'Booking ruangan', 'door'], ['/kelas', 'Kelas', 'book'], ['/tutor', 'Tutor', 'users'], ['/siswa', 'Siswa', 'cap'],
         ['/master', 'Master data', 'database'], ['/pengguna', 'Pengguna', 'user'], ['/audit', 'Audit log', 'history'],
     ]
     : [
-        ['/jadwal', 'Jadwal saya', 'calendar'], ['/availability', 'Availability', 'calendar-check'], ['/ruangan', 'Booking ruangan', 'door'],
+        ['/absen', 'Absen', 'clipboard-check'], ['/jadwal', 'Jadwal saya', 'calendar'], ['/availability', 'Availability', 'calendar-check'], ['/ruangan', 'Booking ruangan', 'door'],
         ['/preferensi', 'Preferensi', 'sliders'], ['/audit', 'Riwayat perubahan', 'history'],
     ];
 $unread = unread_count($user['id']);
