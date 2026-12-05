@@ -28,7 +28,7 @@ $wEnd = add_days($wStart, 6);
 $ref = $asOf ?? $today;
 
 // 5 query: tutor, slot, availability, jadwal, booking minggu ini.
-$tutors = rows("SELECT t.id, u.name FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.status = 'active' ORDER BY u.name");
+$tutors = rows("SELECT t.id, u.name FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.status = 'active' AND t.pay_type <> 'guest' ORDER BY u.name");
 $slots = time_blocks();
 if ($asOf) {
     $availRows = rows('SELECT tutor_id, day, time_block, status, valid_from, valid_to FROM tutor_availability WHERE valid_from <= ? AND (valid_to IS NULL OR valid_to > ?)', [$asOf . ' 23:59:59', $asOf . ' 00:00:00']);

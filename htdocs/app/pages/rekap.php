@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         match ($action) {
             'lock' => lock_period($user, $period),
             'unlock' => unlock_period($user, $period),
-            'unpaid' => set_unpaid($user, input_int('attendance_id') ?? 0, input('reason')),
+            'unpaid' => adjust_pay($user, input_int('attendance_id') ?? 0, input('fee_override'), input('reason')),
             default => abort(400, 'Aksi tidak dikenal.'),
         };
         flash('success', ['lock' => 'Periode dikunci. Fee dibekukan.', 'unlock' => 'Kunci periode dibuka. Fee dihitung ulang dari tarif.', 'unpaid' => 'Status bayar disimpan.'][$action]);
@@ -41,6 +41,7 @@ $FLAGS = [
     'extra' => ['Di luar paket', fn ($a) => (bool) $a['is_extra']],
     'unpaid' => ['Tidak dibayar', fn ($a) => $a['pay_status'] === 'unpaid'],
     'salaried' => ['Gaji tetap', fn ($a) => $a['pay_status'] === 'salaried'],
+    'manual' => ['Fee manual', fn ($a) => $a['fee_override'] !== null && $a['pay_status'] === 'paid'],
     'no_rate' => ['Tarif belum diisi', fn ($a) => $a['pay_status'] === 'no_rate'],
 ];
 $flagCounts = array_map(fn ($def) => count(array_filter($atts, $def[1])), $FLAGS);
@@ -54,10 +55,10 @@ if (input('export') === 'csv') {
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF"); // BOM supaya Excel membaca UTF-8
     $cell = fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'" . $v : $v;
-    fputcsv($out, ['Tanggal pertemuan', 'Kelas', 'Pertemuan ke', 'Jenis kelas', 'Program', 'Nama tutor', 'Menggantikan', 'Status bayar', 'Fee', 'Telat', 'Di luar paket', 'Alasan tidak dibayar', 'Materi', 'Siswa hadir', 'Diisi pada'], ';');
+    fputcsv($out, ['Tanggal pertemuan', 'Kelas', 'Pertemuan ke', 'Jenis kelas', 'Program', 'Nama tutor', 'Menggantikan', 'Status bayar', 'Fee', 'Fee manual', 'Telat', 'Di luar paket', 'Alasan tidak dibayar', 'Materi', 'Siswa hadir', 'Diisi pada'], ';');
     foreach ($atts as $a) {
         fputcsv($out, array_map($cell, [$a['date'], $a['class_name'], $a['meeting_no'], class_types()[$a['class_type']]['label'] ?? $a['class_type'], $a['program_name'], $a['tutor_name'], $a['replaced_name'] ?? '',
-            PAY_LABEL[$a['pay_status']], (int) $a['fee'], $a['is_late'] ? 'Ya' : '', $a['is_extra'] ? 'Ya' : '', $a['unpaid_reason'] ?? '', $a['material'] ?? '', $a['present_count'] . '/' . $a['student_count'], $a['created_at']]), ';');
+            PAY_LABEL[$a['pay_status']], (int) $a['fee'], $a['fee_override'] !== null ? 'Ya' : '', $a['is_late'] ? 'Ya' : '', $a['is_extra'] ? 'Ya' : '', $a['unpaid_reason'] ?? '', $a['material'] ?? '', $a['present_count'] . '/' . $a['student_count'], $a['created_at']]), ';');
     }
     exit;
 }

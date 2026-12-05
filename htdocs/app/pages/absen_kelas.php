@@ -14,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'sign' => 'Tanda tangan pertemuan ke-' . val('SELECT meeting_no FROM attendances WHERE id = ?', [sign_meeting($user, $id, $in)]) . ' tersimpan.',
             'update' => (update_attendance($user, $attId, $in) ?? 'Perubahan absen disimpan.'),
             'cancel' => (cancel_attendance($user, $attId) ?? 'Tanda tangan dibatalkan.'),
-            'unpaid' => (set_unpaid($user, $attId, input('reason')) ?? 'Status bayar disimpan.'),
+            'unpaid' => (adjust_pay($user, $attId, input('fee_override'), input('reason')) ?? 'Status bayar disimpan.'),
             'package' => (add_package($user, $id, input_int('program_id') ?? 0, input_int('meetings') ?? 0, input('notes')) ?? 'Paket pertemuan ditambahkan.'),
             'before' => (set_meetings_before($user, $id, input_int('meetings_before') ?? -1) ?? 'Jumlah pertemuan sebelum aplikasi disimpan.'),
             default => abort(400, 'Aksi tidak dikenal.'),
@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('success', $msg);
         redirect('/absen/' . $id);
     } catch (Invalid $e) {
-        flash_errors($e->errors, ['action' => $action, 'attendance_id' => $attId] + $in + ['program_id' => input_int('program_id'), 'meetings' => input('meetings'), 'notes' => input('notes'), 'reason' => input('reason')]);
+        flash_errors($e->errors, ['action' => $action, 'attendance_id' => $attId] + $in + ['program_id' => input_int('program_id'), 'meetings' => input('meetings'), 'notes' => input('notes'), 'reason' => input('reason'), 'fee_override' => input('fee_override')]);
         redirect('/absen/' . $id, in_array($action, ['update', 'unpaid'], true) ? ['edit' => $attId] : []);
     }
 }

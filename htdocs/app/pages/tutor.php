@@ -3,7 +3,7 @@ defined('APP') || exit;
 $user = current_user();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $in = ['name' => input('name'), 'username' => strtolower(input('username')), 'gender' => input('gender'), 'persona' => input('persona')];
+    $in = ['name' => input('name'), 'username' => strtolower(input('username')), 'gender' => input('gender'), 'persona' => input('persona'), 'guest' => input('guest') === '1'];
     $errors = [];
     if ($in['name'] === '' || mb_strlen($in['name']) > 100) {
         $errors[] = err('name', 'Nama wajib diisi (maks 100 karakter).');
@@ -24,8 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         [$tutorId, $password] = tx(function () use ($user, $in) {
             [$uid, $password] = create_account($user, $in['name'], $in['username'], 'tutor');
-            $tid = insert('tutors', ['user_id' => $uid, 'gender' => $in['gender'], 'persona' => $in['persona'] ?: null]);
-            audit('create', 'tutor', (string) $tid, actor_label($user) . " menambah tutor {$in['name']}", null, ['gender' => $in['gender'], 'persona' => $in['persona'] ?: null], $tid);
+            $tid = insert('tutors', ['user_id' => $uid, 'gender' => $in['gender'], 'persona' => $in['persona'] ?: null, 'pay_type' => $in['guest'] ? 'guest' : 'per_meeting']);
+            audit('create', 'tutor', (string) $tid, actor_label($user) . " menambah tutor {$in['name']}", null, ['gender' => $in['gender'], 'persona' => $in['persona'] ?: null, 'pay_type' => $in['guest'] ? 'guest' : 'per_meeting'], $tid);
             return [$tid, $password];
         });
     } catch (PDOException $e) {

@@ -6,7 +6,7 @@ defined('APP') || exit;
 function load_metric_data(string $from, string $to): array
 {
     return [
-        'tutors' => array_column(rows("SELECT t.id, u.name FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.status = 'active' ORDER BY u.name"), 'name', 'id'),
+        'tutors' => array_column(rows("SELECT t.id, u.name FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.status = 'active' AND t.pay_type <> 'guest' ORDER BY u.name"), 'name', 'id'),
         'time_blocks' => rows('SELECT * FROM time_blocks'),
         'rooms' => array_column(rows("SELECT id, name, kind FROM classrooms WHERE kind = 'physical' AND is_active = 1 ORDER BY name"), null, 'id'),
         'schedules' => rows('SELECT id, class_session_id, classroom_id, tutor_id, day, time_block, valid_from, valid_to FROM schedules

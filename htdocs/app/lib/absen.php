@@ -6,6 +6,7 @@ defined('APP') || exit;
 // Periode gaji 26 s.d. 25: periode '2026-12' = 26 Nov – 25 Des 2026. Periode terkunci membekukan fee & status bayar.
 
 const ATT_STATUS = ['present' => 'Hadir', 'permitted' => 'Izin', 'absent' => 'Absen'];
+const PAY_TYPE_LABEL = ['per_meeting' => 'per pertemuan', 'salaried' => 'gaji tetap', 'guest' => 'tutor tamu (fee manual)'];
 const PAY_LABEL = ['paid' => 'Dibayar', 'salaried' => 'Gaji tetap', 'unpaid' => 'Tidak dibayar', 'no_rate' => 'Tarif belum diisi'];
 
 // ---------------------------------------------------------------- periode
@@ -378,6 +379,37 @@ function set_unpaid(array $actor, int $id, string $reason): void
     });
 }
 
+/** Fee manual satu pertemuan (tutor tamu / bayaran khusus). Kosong = kembali ke tarif. */
+function set_fee_override(array $actor, int $id, string $fee): void
+{
+    if ($actor['role'] !== 'admin') {
+        throw new Forbidden();
+    }
+    $fee = trim(str_replace(['.', ' ', 'Rp'], '', $fee));
+    if ($fee !== '' && (!ctype_digit($fee) || strlen($fee) > 9)) {
+        throw new Invalid([err('fee_override', 'Fee manual harus angka rupiah, mis. 150000.')]);
+    }
+    $value = $fee === '' ? null : (float) $fee;
+    tx(function () use ($actor, $id, $value) {
+        $a = lock_attendance($actor, $id);
+        if (($a['fee_override'] === null ? null : (float) $a['fee_override']) === $value) {
+            return;
+        }
+        q('UPDATE attendances SET fee_override = ? WHERE id = ?', [$value, $id]);
+        $text = actor_label($actor) . ($value === null ? ' menghapus fee manual' : ' mengisi fee manual Rp' . fmt_num($value, 0)) . " pertemuan ke-{$a['meeting_no']} kelas {$a['class_name']}";
+        audit('update', 'attendance', (string) $id, $text, ['fee_override' => $a['fee_override']], ['fee_override' => $value], (int) $a['tutor_id']);
+    });
+}
+
+/** Form admin "status bayar": fee manual + alasan tidak dibayar, disimpan bersama. */
+function adjust_pay(array $actor, int $id, string $fee, string $reason): void
+{
+    tx(function () use ($actor, $id, $fee, $reason) {
+        set_fee_override($actor, $id, $fee);
+        set_unpaid($actor, $id, $reason);
+    });
+}
+
 // ---------------------------------------------------------------- tarif & fee
 
 /** Semua versi tarif tutor-tutor ini: [tutor_id][program_id] = list (valid_from naik). */
@@ -423,6 +455,8 @@ function with_fees(array $atts): array
         }
         if ($a['unpaid_reason'] !== null) {
             [$a['fee'], $a['pay_status']] = [0.0, 'unpaid'];
+        } elseif ($a['fee_override'] !== null) {
+            [$a['fee'], $a['pay_status']] = [(float) $a['fee_override'], 'paid'];
         } elseif (is_salaried($tutors[$a['tutor_id']], $a['date'])) {
             [$a['fee'], $a['pay_status']] = [0.0, 'salaried'];
         } else {
@@ -438,7 +472,7 @@ function rate_change_impact(int $tutorId, int $programId, float $rate, string $f
 {
     $next = val('SELECT MIN(valid_from) FROM tutor_rates WHERE tutor_id = ? AND program_id = ? AND valid_from > ?', [$tutorId, $programId, $from]);
     $atts = with_fees(rows('SELECT a.* FROM attendances a WHERE a.tutor_id = ? AND a.program_id = ? AND a.date >= ?' . ($next ? ' AND a.date < ?' : '')
-        . ' AND a.pay_status IS NULL', array_filter([$tutorId, $programId, $from, $next])));
+        . ' AND a.pay_status IS NULL AND a.fee_override IS NULL', array_filter([$tutorId, $programId, $from, $next])));
     $n = 0;
     $delta = 0.0;
     foreach ($atts as $a) {
@@ -492,7 +526,7 @@ function save_pay_type(array $actor, int $tutorId, string $type, string $since, 
         throw new Forbidden();
     }
     $errors = [];
-    if (!in_array($type, ['per_meeting', 'salaried'], true)) {
+    if (!in_array($type, ['per_meeting', 'salaried', 'guest'], true)) {
         $errors[] = err('pay_type', 'Pilih jenis gaji.');
     }
     foreach (['salaried_since' => $since, 'salaried_until' => $until] as $f => $d) {
@@ -514,7 +548,7 @@ function save_pay_type(array $actor, int $tutorId, string $type, string $since, 
             return;
         }
         q('UPDATE tutors SET pay_type = ?, salaried_since = ?, salaried_until = ? WHERE id = ?', [...array_values($new), $tutorId]);
-        audit('update', 'tutor', (string) $tutorId, actor_label($actor) . " mengubah jenis gaji {$t['name']} menjadi " . ($new['pay_type'] === 'salaried' ? 'gaji tetap' : 'per pertemuan'), $b, $a, $tutorId);
+        audit('update', 'tutor', (string) $tutorId, actor_label($actor) . " mengubah jenis gaji {$t['name']} menjadi " . PAY_TYPE_LABEL[$new['pay_type']], $b, $a, $tutorId);
     });
 }
 
@@ -546,7 +580,7 @@ function lock_period(array $actor, string $period): void
         $atts = with_fees(rows('SELECT a.* FROM attendances a WHERE a.period = ? FOR UPDATE', [$period]));
         $missing = array_filter($atts, fn ($a) => $a['pay_status'] === 'no_rate');
         if ($missing) {
-            throw new Invalid([count($missing) . ' pertemuan belum punya tarif. Isi tarifnya dulu di halaman Tarif.']);
+            throw new Invalid([count($missing) . ' pertemuan belum punya tarif. Isi tarifnya di halaman Tarif atau isi fee manual di Detail pertemuan.']);
         }
         foreach ($atts as $a) {
             q('UPDATE attendances SET fee = ?, pay_status = ? WHERE id = ?', [$a['fee'], $a['pay_status'], $a['id']]);

@@ -157,7 +157,7 @@ function tutor_profiles(array $tutorIds): array
     }
     $in = in_list($tutorIds);
     $out = [];
-    foreach (rows("SELECT t.id, u.name, t.gender, t.status, t.preference_notes FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.id IN ($in)", $tutorIds) as $t) {
+    foreach (rows("SELECT t.id, u.name, t.gender, t.status, t.pay_type, t.preference_notes FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.id IN ($in)", $tutorIds) as $t) {
         $out[(int) $t['id']] = $t + ['programs' => [], 'rules' => []];
     }
     foreach (rows("SELECT tutor_id, program_id FROM tutor_program_preferences WHERE tutor_id IN ($in)", $tutorIds) as $p) {
@@ -483,7 +483,7 @@ function check_class(array $ctx, array $in, int $tutorId): array
         }
         $seen["$day|$tb"] = true;
         $status = $ctx['availability'][$tutorId]["$day|$tb"] ?? '';
-        if ($status !== 'available') {
+        if ($status !== 'available' && $tutor['pay_type'] !== 'guest') { // tutor tamu tidak mengisi availability
             $errors[] = err($f, $status === 'not_available' ? "$name tidak bersedia di $slot." : "$name belum menandai Tersedia di $slot.");
         }
         foreach ($ctx['others'] as $o) {
@@ -770,7 +770,7 @@ function finish_class(array $actor, int $classId, string $endDate): void
 /** 6.7: tutor aktif yang lolos A1–A8, urut occupancy 4 minggu terakhir terendah. */
 function recommend_tutors(array $in): array
 {
-    $tutors = array_map('intval', array_column(rows("SELECT id FROM tutors WHERE status = 'active'"), 'id'));
+    $tutors = array_map('intval', array_column(rows("SELECT id FROM tutors WHERE status = 'active' AND pay_type <> 'guest'"), 'id'));
     if (!$tutors || !$in['rows']) {
         return ['fit' => [], 'unfit' => []];
     }

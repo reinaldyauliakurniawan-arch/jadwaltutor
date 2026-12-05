@@ -72,7 +72,7 @@ $PAYBADGE = ['paid' => 'badge-attend', 'salaried' => 'badge-pindah', 'unpaid' =>
     </table></div>
   <?php else: ?>
     <div class="table-wrap mt"><table class="table">
-      <thead><tr><th>Tanggal</th><th>Kelas</th><th class="num">Ke-</th><th>Tutor</th><th>Program</th><th>Status</th><th class="num">Fee</th><th>Diisi</th><?php if (!$lockRow): ?><th>Tidak dibayar?</th><?php endif ?></tr></thead>
+      <thead><tr><th>Tanggal</th><th>Kelas</th><th class="num">Ke-</th><th>Tutor</th><th>Program</th><th>Status</th><th class="num">Fee</th><th>Diisi</th><?php if (!$lockRow): ?><th>Fee manual · alasan tidak dibayar</th><?php endif ?></tr></thead>
       <tbody>
       <?php foreach ($atts as $a): ?>
         <tr>
@@ -82,12 +82,13 @@ $PAYBADGE = ['paid' => 'badge-attend', 'salaried' => 'badge-pindah', 'unpaid' =>
           <td><?= e($a['tutor_name']) ?><?= $a['replaced_name'] ? '<br><span class="badge badge-pengganti">Gantikan ' . e($a['replaced_name']) . '</span>' : '' ?></td>
           <td class="small"><?= e($a['program_code']) ?></td>
           <td><span class="badge <?= $PAYBADGE[$a['pay_status']] ?>"<?= $a['unpaid_reason'] ? ' title="' . e($a['unpaid_reason']) . '"' : '' ?>><?= e(PAY_LABEL[$a['pay_status']]) ?></span>
-            <?= $a['is_late'] ? '<span class="badge badge-postpone">Telat</span>' : '' ?><?= $a['is_extra'] ? '<span class="badge badge-err">Di luar paket</span>' : '' ?></td>
+            <?= $a['fee_override'] !== null ? '<span class="badge badge-pindah">Fee manual</span>' : '' ?><?= $a['is_late'] ? '<span class="badge badge-postpone">Telat</span>' : '' ?><?= $a['is_extra'] ? '<span class="badge badge-err">Di luar paket</span>' : '' ?></td>
           <td class="num"><?= e($rp($a['fee'])) ?></td>
           <td class="small nowrap"><?= e(fmt_datetime($a['created_at'])) ?></td>
           <?php if (!$lockRow): ?><td>
             <form method="post" class="row"><?= csrf_field() ?><input type="hidden" name="action" value="unpaid"><input type="hidden" name="attendance_id" value="<?= (int) $a['id'] ?>">
               <?php foreach ($keep + ['view' => 'detail'] as $k => $v): ?><input type="hidden" name="<?= e($k) ?>" value="<?= e((string) $v) ?>"><?php endforeach ?>
+              <input name="fee_override" inputmode="numeric" maxlength="12" size="8" aria-label="Fee manual" placeholder="Fee manual" value="<?= $a['fee_override'] === null ? '' : (int) $a['fee_override'] ?>">
               <input name="reason" maxlength="255" aria-label="Alasan tidak dibayar" placeholder="Alasan" value="<?= e($a['unpaid_reason'] ?? '') ?>"><button class="btn btn-sm">Simpan</button></form>
           </td><?php endif ?>
         </tr>

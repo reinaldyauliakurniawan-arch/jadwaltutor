@@ -126,3 +126,27 @@ test('kunci periode: fee dibekukan, tutor ditolak, admin susulan ke periode beri
     unlock_period($admin, $p);
     check(with_fees(rows('SELECT * FROM attendances WHERE id = ?', [$id]))[0]['fee'] === 90000.0, 'buka kunci = dihitung ulang dari tarif sekarang');
 });
+
+test('tutor tamu: tanpa availability, tidak direkomendasikan, fee manual mengalahkan tarif', function () {
+    [$admin, $t, $cid, $s1, $s2] = absen_world();
+    $g = make_tutor('Guest', 'P');
+    q("UPDATE tutors SET pay_type = 'guest' WHERE id = ?", [$g['tutor_id']]);
+    $in = class_input(['name' => 'Workshop', 'class_type' => 'semi-private', 'tutor_id' => $g['tutor_id'], 'students' => [make_student('Cici'), make_student('Dodi')],
+        'rows' => [['day' => 'Kamis', 'time_block' => '14:30-16:00', 'classroom_id' => room('Oxford')]]]);
+    check(create_class($admin, $in) > 0, 'tamu dijadwalkan tanpa availability');
+    $rec = recommend_tutors($in);
+    check(!in_array($g['tutor_id'], array_column([...$rec['fit'], ...$rec['unfit']], 'id'), true), 'tamu tidak masuk rekomendasi');
+
+    $id = sign_meeting(act_as($g), $cid, sign_in([$s1, $s2]));
+    $fee = fn () => with_fees(rows('SELECT * FROM attendances WHERE id = ?', [$id]))[0];
+    check($fee()['pay_status'] === 'no_rate', 'tamu tanpa fee manual = Tarif belum diisi');
+    check(has_msg(invalid(fn () => set_fee_override($admin, $id, 'abc')), 'angka'), 'fee manual harus angka');
+    adjust_pay($admin, $id, '150.000', '');
+    check($fee()['fee'] === 150000.0 && $fee()['pay_status'] === 'paid', 'fee manual dipakai');
+    save_rate($admin, $g['tutor_id'], (int) val('SELECT program_id FROM attendances WHERE id = ?', [$id]), '50000', '2020-01-01');
+    check($fee()['fee'] === 150000.0, 'fee manual mengalahkan tarif');
+    check(rate_change_impact($g['tutor_id'], (int) val('SELECT program_id FROM attendances WHERE id = ?', [$id]), 70000, '2020-01-01')[0] === 0, 'dampak tarif tidak menghitung fee manual');
+    adjust_pay($admin, $id, '', '');
+    check($fee()['fee'] === 50000.0, 'kosongkan = kembali ke tarif');
+    check(forbidden(fn () => set_fee_override(act_as($g), $id, '1')), 'tutor tidak bisa isi fee manual');
+});

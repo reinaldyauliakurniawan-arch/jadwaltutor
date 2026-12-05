@@ -3,7 +3,7 @@ defined('APP') || exit;
 $rp = fn (float $v) => 'Rp' . fmt_num($v, 0);
 $payLabel = fn (array $t) => $t['pay_type'] === 'salaried'
     ? 'Gaji tetap' . ($t['salaried_since'] ? ' sejak ' . fmt_date($t['salaried_since']) : '') . ($t['salaried_until'] ? ' s.d. ' . fmt_date($t['salaried_until']) : '')
-    : 'Per pertemuan';
+    : ($t['pay_type'] === 'guest' ? 'Tutor tamu · fee manual' : 'Per pertemuan');
 ?>
 <?php if (!$tutor): ?>
 <p class="page-intro muted">Tarif berlaku per tutor per program mulai tanggal tertentu. Fee tiap pertemuan memakai tarif yang berlaku pada <strong>tanggal pertemuan</strong>. Periode yang sudah dikunci tidak ikut berubah.</p>
@@ -38,9 +38,9 @@ $payLabel = fn (array $t) => $t['pay_type'] === 'salaried'
 
 <section class="card stack" aria-labelledby="pay-h">
   <h2 id="pay-h">Jenis gaji</h2>
-  <p class="small muted">Tutor gaji tetap tetap absen seperti biasa; pertemuannya tercatat di rekap dengan fee 0 (gaji bulanan dihitung di luar aplikasi).</p>
+  <p class="small muted">Tutor gaji tetap tetap absen seperti biasa; pertemuannya tercatat di rekap dengan fee 0 (gaji bulanan dihitung di luar aplikasi). Tutor tamu tidak perlu mengisi availability dan tidak masuk okupansi; fee-nya diisi manual per pertemuan di Rekap gaji → Detail (kalau ada tarif, tarif dipakai selama fee manual kosong).</p>
   <form method="post" class="filters"><?= csrf_field() ?><input type="hidden" name="action" value="pay_type"><input type="hidden" name="tutor_id" value="<?= (int) $tutor['id'] ?>">
-    <label class="field"><span>Jenis</span><select name="pay_type"><option value="per_meeting"<?= selected('per_meeting', $tutor['pay_type']) ?>>Per pertemuan</option><option value="salaried"<?= selected('salaried', $tutor['pay_type']) ?>>Gaji tetap</option></select></label>
+    <label class="field"><span>Jenis</span><select name="pay_type"><option value="per_meeting"<?= selected('per_meeting', $tutor['pay_type']) ?>>Per pertemuan</option><option value="salaried"<?= selected('salaried', $tutor['pay_type']) ?>>Gaji tetap</option><option value="guest"<?= selected('guest', $tutor['pay_type']) ?>>Tutor tamu</option></select></label>
     <label class="field"><span>Gaji tetap sejak (opsional)</span><input type="date" name="salaried_since" value="<?= e($tutor['salaried_since'] ?? '') ?>"></label>
     <label class="field"><span>Sampai (opsional)</span><input type="date" name="salaried_until" value="<?= e($tutor['salaried_until'] ?? '') ?>"></label>
     <button class="btn btn-primary">Simpan</button>

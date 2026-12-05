@@ -14,6 +14,7 @@ defined('APP') || exit;
           <label class="field"><span>Gender</span><select name="gender" required><option value="L"<?= selected('L', $old['gender'] ?? '') ?>>Laki-laki</option><option value="P"<?= selected('P', $old['gender'] ?? '') ?>>Perempuan</option></select></label>
           <label class="field"><span>Persona (opsional, mis. S1)</span><input name="persona" maxlength="20" value="<?= e($old['persona'] ?? '') ?>"></label>
         </div>
+        <label class="check"><input type="checkbox" name="guest" value="1"<?= checked(!empty($old['guest'])) ?>> Tutor tamu: tidak perlu mengisi availability, fee diisi manual per pertemuan</label>
         <p class="small muted">Akun login dibuat otomatis dengan password sementara acak yang ditampilkan sekali.</p>
         <div><button class="btn btn-primary">Simpan tutor</button></div>
       </form>
@@ -25,7 +26,7 @@ defined('APP') || exit;
       <tbody>
       <?php foreach ($tutors as $t): ?>
         <tr class="<?= $t['status'] === 'active' ? '' : 'inactive' ?>" data-name="<?= e(mb_strtolower($t['name'])) ?>">
-          <td><a href="<?= e(url('/tutor/' . $t['id'])) ?>"><?= e($t['name']) ?></a></td>
+          <td><a href="<?= e(url('/tutor/' . $t['id'])) ?>"><?= e($t['name']) ?></a><?= $t['pay_type'] === 'guest' ? ' <span class="badge badge-pindah">Tamu</span>' : '' ?></td>
           <td><?= e($t['username']) ?></td>
           <td<?= $t['gender'] ? '' : ' class="muted"' ?>><?= e(gender_label($t['gender'], true)) ?></td>
           <td><?= e($t['persona'] ?? '') ?></td>

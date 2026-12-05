@@ -16,7 +16,7 @@ CREATE TABLE tutors (
   persona VARCHAR(20) NULL,                        -- ERP: S1, S2, dst
   gender ENUM('L','P') NULL,                       -- [baru] NULL = belum diisi (migrasi Excel)
   status ENUM('active','inactive') NOT NULL DEFAULT 'active',
-  pay_type ENUM('per_meeting','salaried') NOT NULL DEFAULT 'per_meeting', -- tutor gaji tetap: fee per pertemuan 0
+  pay_type ENUM('per_meeting','salaried','guest') NOT NULL DEFAULT 'per_meeting', -- gaji tetap: fee 0; tamu: tanpa availability, fee manual
   salaried_since DATE NULL,
   salaried_until DATE NULL,
   preference_notes TEXT NULL,                      -- [baru] catatan bebas, tidak dicek otomatis
@@ -274,6 +274,7 @@ CREATE TABLE attendances (
   is_late TINYINT(1) NOT NULL DEFAULT 0,
   is_extra TINYINT(1) NOT NULL DEFAULT 0,
   unpaid_reason VARCHAR(255) NULL,
+  fee_override DECIMAL(12,2) NULL,
   fee DECIMAL(12,2) NULL,
   pay_status ENUM('paid','salaried','unpaid','no_rate') NULL,
   signed_by INT UNSIGNED NOT NULL,

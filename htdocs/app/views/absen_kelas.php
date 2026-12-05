@@ -102,6 +102,7 @@ $cols = range($before + 1, max($before + 1, $lastCol));
       <?php if ($isAdmin): ?>
         <form method="post" class="stack">
           <?= csrf_field() ?><input type="hidden" name="action" value="unpaid"><input type="hidden" name="attendance_id" value="<?= (int) $edit['id'] ?>">
+          <label class="field"><span>Fee manual (kosongkan = pakai tarif)</span><input name="fee_override" inputmode="numeric" maxlength="12" placeholder="mis. 150000" value="<?= e($old['fee_override'] ?? ($edit['fee_override'] === null ? '' : (string) (int) $edit['fee_override'])) ?>"<?= invalid_attr($formErrors, 'fee_override') ?>></label>
           <label class="field"><span>Tidak dibayar? Tulis alasannya (kosongkan = dibayar)</span><input name="reason" maxlength="255" value="<?= e($old['reason'] ?? $edit['unpaid_reason'] ?? '') ?>"></label>
           <div><button class="btn btn-sm">Simpan status bayar</button></div>
         </form>
@@ -146,6 +147,7 @@ $cols = range($before + 1, max($before + 1, $lastCol));
                   <?= $a['is_late'] ? '<span class="badge badge-postpone" title="Diisi lebih dari 1×24 jam setelah pertemuan">Telat</span>' : '' ?>
                   <?= $a['is_extra'] ? '<span class="badge badge-err">Di luar paket</span>' : '' ?>
                   <?= $a['unpaid_reason'] ? '<span class="badge" title="' . e($a['unpaid_reason']) . '">Tidak dibayar</span>' : '' ?>
+                  <?= $isAdmin && $a['fee_override'] !== null ? '<span class="badge badge-pindah">Fee manual</span>' : '' ?>
                   <?php if ($editable($a)): ?><a class="small" href="<?= e(url('/absen/' . $class['id'], ['edit' => $a['id']])) ?>#form">Ubah</a><?php endif ?>
                 <?php elseif ($k === $nextNo): ?>
                   <a class="small" href="#form">Isi</a>
