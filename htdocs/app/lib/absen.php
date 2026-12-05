@@ -6,6 +6,7 @@ defined('APP') || exit;
 // Periode gaji 26 s.d. 25: periode '2026-12' = 26 Nov – 25 Des 2026. Periode terkunci membekukan fee & status bayar.
 
 const ATT_STATUS = ['present' => 'Hadir', 'permitted' => 'Izin', 'absent' => 'Absen'];
+const TUTOR_UNPAID = 'Ditandai tutor: pertemuan ini tidak dibayar';
 const PAY_TYPE_LABEL = ['per_meeting' => 'Freelance', 'salaried' => 'Gaji tetap', 'guest' => 'Tamu'];
 
 /** Badge jenis tutor (Freelance / Gaji tetap / Tamu) untuk tabel admin. */
@@ -275,6 +276,7 @@ function sign_meeting(array $actor, int $classId, array $in): int
                 'class_session_id' => $classId, 'meeting_no' => $no, 'date' => $date, 'period' => $period, 'tutor_id' => $tutorId,
                 'replaced_tutor_id' => $replaced, 'program_id' => $programId, 'material' => $material ?: null,
                 'is_late' => (int) is_late_sign($classId, $date, time()), 'is_extra' => (int) $extra, 'signed_by' => $actor['id'],
+                'unpaid_reason' => empty($in['unpaid']) ? null : TUTOR_UNPAID, 'unpaid_by' => empty($in['unpaid']) ? null : $actor['id'],
             ]);
         } catch (PDOException $e) {
             if (is_duplicate_key($e)) {
@@ -288,7 +290,7 @@ function sign_meeting(array $actor, int $classId, array $in): int
         $tutorName = val('SELECT u.name FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.id = ?', [$tutorId]);
         $text = actor_label($actor) . " menandatangani pertemuan ke-$no kelas {$c['name']} " . fmt_date($date) . ($isAdmin ? " atas nama $tutorName" : '')
             . ($replaced ? ' (pengganti ' . val('SELECT u.name FROM tutors t JOIN users u ON u.id = t.user_id WHERE t.id = ?', [$replaced]) . ')' : '');
-        audit('create', 'attendance', (string) $id, $text, null, ['meeting_no' => $no, 'date' => $date, 'tutor' => $tutorName, 'material' => $material ?: null, 'students' => students_text($students)], $tutorId);
+        audit('create', 'attendance', (string) $id, $text . (empty($in['unpaid']) ? '' : ' · tidak dibayar'), null, ['meeting_no' => $no, 'date' => $date, 'tutor' => $tutorName, 'material' => $material ?: null, 'students' => students_text($students), 'unpaid' => !empty($in['unpaid'])], $tutorId);
         if ($replaced) {
             notify([tutor_user_id($replaced)], 'Digantikan: ' . $c['name'], "$tutorName menandatangani pertemuan ke-$no kelas {$c['name']} " . fmt_date($date) . ' menggantikan Anda. Lapor admin jika ini keliru.', '/absen/' . $classId);
         }
@@ -336,13 +338,20 @@ function update_attendance(array $actor, int $id, array $in): void
         $oldStudents = array_column(rows('SELECT student_id, status, gse FROM attendance_students WHERE attendance_id = ?', [$id]), null, 'student_id');
         $replaced = replaced_tutor((int) $a['class_session_id'], $date, (int) $a['tutor_id']);
         $late = (int) is_late_sign((int) $a['class_session_id'], $date, strtotime($a['created_at']));
-        q('UPDATE attendances SET date = ?, period = ?, material = ?, replaced_tutor_id = ?, is_late = ? WHERE id = ?', [$date, $period, $material ?: null, $replaced, $late, $id]);
+        [$reason, $by] = [$a['unpaid_reason'], $a['unpaid_by']];
+        if ($actor['role'] !== 'admin' && !empty($in['unpaid']) !== ($reason !== null)) {
+            if ($reason !== null && $by && val('SELECT role FROM users WHERE id = ?', [$by]) === 'admin') {
+                throw new Invalid([err('unpaid', 'Pertemuan ini ditandai tidak dibayar oleh admin. Hubungi admin untuk mengubahnya.')]);
+            }
+            [$reason, $by] = empty($in['unpaid']) ? [null, null] : [TUTOR_UNPAID, $actor['id']];
+        }
+        q('UPDATE attendances SET date = ?, period = ?, material = ?, replaced_tutor_id = ?, is_late = ?, unpaid_reason = ?, unpaid_by = ? WHERE id = ?', [$date, $period, $material ?: null, $replaced, $late, $reason, $by, $id]);
         q('DELETE FROM attendance_students WHERE attendance_id = ?', [$id]);
         foreach ($students as $sid => $s) {
             insert('attendance_students', ['attendance_id' => $id, 'student_id' => $sid, ...$s]);
         }
-        $old = ['date' => $a['date'], 'material' => $a['material'], 'students' => students_text($oldStudents)];
-        $new = ['date' => $date, 'material' => $material ?: null, 'students' => students_text($students)];
+        $old = ['date' => $a['date'], 'material' => $a['material'], 'students' => students_text($oldStudents), 'unpaid_reason' => $a['unpaid_reason']];
+        $new = ['date' => $date, 'material' => $material ?: null, 'students' => students_text($students), 'unpaid_reason' => $reason];
         [$b, $af] = diff_cols($old, $new);
         if ($af) {
             audit('update', 'attendance', (string) $id, actor_label($actor) . " mengubah absensi pertemuan ke-{$a['meeting_no']} kelas {$a['class_name']}", $b, $af, (int) $a['tutor_id']);
@@ -378,7 +387,7 @@ function set_unpaid(array $actor, int $id, string $reason): void
         if ((string) $a['unpaid_reason'] === $reason) {
             return;
         }
-        q('UPDATE attendances SET unpaid_reason = ? WHERE id = ?', [$reason ?: null, $id]);
+        q('UPDATE attendances SET unpaid_reason = ?, unpaid_by = ? WHERE id = ?', [$reason ?: null, $reason ? $actor['id'] : null, $id]);
         $text = actor_label($actor) . ($reason ? " menandai tidak dibayar: pertemuan ke-{$a['meeting_no']} kelas {$a['class_name']} · $reason" : " mengembalikan status dibayar pertemuan ke-{$a['meeting_no']} kelas {$a['class_name']}");
         audit('update', 'attendance', (string) $id, $text, ['unpaid_reason' => $a['unpaid_reason']], ['unpaid_reason' => $reason ?: null], (int) $a['tutor_id']);
         notify([tutor_user_id((int) $a['tutor_id'])], $reason ? 'Pertemuan tidak dibayar' : 'Pertemuan dibayar kembali', $text, '/absen/riwayat');
@@ -567,7 +576,7 @@ function save_pay_type(array $actor, int $tutorId, string $type, string $since, 
 // ---------------------------------------------------------------- rekap & kunci periode
 
 const ATT_SELECT = "SELECT a.*, c.name AS class_name, c.class_type, p.code AS program_code, p.name AS program_name,
-    u.name AS tutor_name, ru.name AS replaced_name, su.name AS signer_name,
+    u.name AS tutor_name, ru.name AS replaced_name, su.name AS signer_name, (SELECT role FROM users WHERE id = a.unpaid_by) AS unpaid_by_role,
     (SELECT COUNT(*) FROM attendance_students s WHERE s.attendance_id = a.id AND s.status = 'present') AS present_count,
     (SELECT COUNT(*) FROM attendance_students s WHERE s.attendance_id = a.id) AS student_count
     FROM attendances a

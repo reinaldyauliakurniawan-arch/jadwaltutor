@@ -8,7 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = input('action');
     $attId = input_int('attendance_id') ?? 0;
     $in = ['date' => input('date'), 'material' => input('material'), 'status' => input_array('status'), 'gse' => input_array('gse'),
-        'same_day' => input('same_day'), 'tutor_id' => input_int('tutor_id'), 'meeting_no' => input_int('meeting_no')];
+        'same_day' => input('same_day'), 'unpaid' => input('unpaid'), 'tutor_id' => input_int('tutor_id'), 'meeting_no' => input_int('meeting_no')];
     try {
         $msg = match ($action) {
             'sign' => 'Tanda tangan pertemuan ke-' . val('SELECT meeting_no FROM attendances WHERE id = ?', [sign_meeting($user, $id, $in)]) . ' tersimpan.',

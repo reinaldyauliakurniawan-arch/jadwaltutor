@@ -90,6 +90,13 @@ $cols = range($before + 1, max($before + 1, $lastCol));
       </fieldset>
 
       <label class="field"><span>Materi</span><input name="material" maxlength="255" placeholder="mis. Unit 5" value="<?= e($fMaterial) ?>"<?= invalid_attr($formErrors, 'material') ?>><?= field_err($formErrors, 'material') ?></label>
+      <?php if (!($edit && $isAdmin)): // admin mengubah status bayar lewat form "Simpan status bayar"
+        $fUnpaid = $failed && $formErrors ? !empty($old['unpaid']) : ($edit && $edit['unpaid_reason'] !== null);
+        $byAdmin = $edit && $edit['unpaid_reason'] !== null && $edit['unpaid_by_role'] === 'admin'; ?>
+        <label class="check"><input type="checkbox" name="unpaid" value="1"<?= checked($fUnpaid) ?><?= $byAdmin ? ' disabled' : '' ?>>Pertemuan ini tidak dibayar</label>
+        <?php if ($byAdmin): ?><input type="hidden" name="unpaid" value="1"><p class="small muted">Ditandai admin: <?= e($edit['unpaid_reason']) ?></p><?php endif ?>
+        <?= field_err($formErrors, 'unpaid') ?>
+      <?php endif ?>
       <?php if ($hasSameDayErr): ?><label class="check"><input type="checkbox" name="same_day" value="1">Memang 2 pertemuan di hari yang sama</label><?php endif ?>
       <div><button class="btn btn-primary"><?= icon('check') ?><?= $edit ? 'Simpan perubahan' : ($isAdmin ? 'Tanda tangan' : 'Tanda tangan sebagai ' . e($user['name'])) ?></button></div>
     </form>

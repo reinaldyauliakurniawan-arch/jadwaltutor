@@ -274,6 +274,7 @@ CREATE TABLE attendances (
   is_late TINYINT(1) NOT NULL DEFAULT 0,
   is_extra TINYINT(1) NOT NULL DEFAULT 0,
   unpaid_reason VARCHAR(255) NULL,
+  unpaid_by INT UNSIGNED NULL,
   fee_override DECIMAL(12,2) NULL,
   fee DECIMAL(12,2) NULL,
   pay_status ENUM('paid','salaried','unpaid','no_rate') NULL,

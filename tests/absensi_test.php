@@ -155,3 +155,22 @@ test('tutor tamu: tanpa availability, tidak direkomendasikan, fee manual mengala
     check($warn !== null && str_contains($warn, '1 kelas aktif'), 'tamu jadi freelance dengan kelas aktif diberi peringatan');
     check(save_pay_type($admin, $t['tutor_id'], 'salaried', '', '') === null, 'tutor biasa tidak diberi peringatan');
 });
+
+test('tutor menandai sendiri pertemuan tidak dibayar; tandaan admin tidak bisa dihapus tutor', function () {
+    [$admin, $t, $cid, $s1, $s2] = absen_world();
+    $id = sign_meeting($t, $cid, sign_in([$s1, $s2], ['unpaid' => '1']));
+    $fee = fn () => with_fees(rows('SELECT * FROM attendances WHERE id = ?', [$id]))[0];
+    check($fee()['pay_status'] === 'unpaid' && $fee()['fee'] === 0.0, 'dicentang saat tanda tangan = tidak dibayar');
+    update_attendance($t, $id, sign_in([$s1, $s2]));
+    check($fee()['unpaid_reason'] === null, 'tutor bisa membatalkan tandaannya sendiri');
+    update_attendance($t, $id, sign_in([$s1, $s2], ['unpaid' => '1']));
+    check($fee()['pay_status'] === 'unpaid', 'tutor bisa menandai lagi saat ubah');
+    act_as($admin);
+    set_unpaid($admin, $id, 'Kelas trial');
+    act_as($t);
+    check(has_msg(invalid(fn () => update_attendance($t, $id, sign_in([$s1, $s2]))), 'oleh admin'), 'tandaan admin tidak bisa dihapus tutor');
+    update_attendance($t, $id, sign_in([$s1, $s2], ['unpaid' => '1', 'material' => 'Unit 2']));
+    check($fee()['unpaid_reason'] === 'Kelas trial' && $fee()['material'] === 'Unit 2', 'tutor tetap bisa ubah materi, alasan admin tetap');
+    $id2 = sign_meeting($t, $cid, sign_in([$s1, $s2], ['same_day' => '1']));
+    check(with_fees(rows('SELECT * FROM attendances WHERE id = ?', [$id2]))[0]['pay_status'] !== 'unpaid', 'tanpa centang = dibayar seperti biasa');
+});
