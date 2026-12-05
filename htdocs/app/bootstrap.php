@@ -24,6 +24,6 @@ ini_set('error_log', APP_DIR . '/logs/error.log');
 error_reporting(E_ALL);
 
 require APP_DIR . '/views/icons.php';
-foreach (['db', 'format', 'audit', 'notify', 'auth', 'view', 'data', 'rules', 'metrics'] as $lib) {
+foreach (['db', 'format', 'audit', 'notify', 'auth', 'view', 'data', 'rules', 'metrics', 'absen'] as $lib) {
     require APP_DIR . '/lib/' . $lib . '.php';
 }
