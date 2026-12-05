@@ -1,0 +1,30 @@
+# Keputusan di luar PRD (satu baris per keputusan)
+
+- Skill Ponytail & UI/UX Pro Max diunduh dan aturannya dibaca, tetapi skrip generator design system tidak dijalankan (eksekusi kode eksternal diblokir di sesi pembuatan); `design-system/just-speak-tutor-hub/MASTER.md` ditulis langsung dari PRD bagian 10, yang memang menimpa hasil generator.
+- CSS ditulis tangan sebagai satu file `htdocs/assets/app.css` dengan token CSS di `:root` (tanpa Tailwind CLI): hasil akhirnya sama (satu file CSS jadi, tanpa build di server) dan tidak menambah binary/alat build.
+- `APP_URL` tidak dipakai: base path dihitung otomatis dari lokasi `index.php`, jadi app jalan di root domain maupun subfolder tanpa konfigurasi.
+- Audit availability menyimpan `changes` sebagai `{"before": {"Rabu 14:30-16:00": "available"}, "after": {...}}` (bukan list), supaya tampilan sebelum/sesudah berdampingan sama untuk semua entitas.
+- Hash audit dihitung dari JSON kanonik (kunci diurutkan) karena MySQL menormalkan kolom JSON; verifikasi memakai cara yang sama.
+- Ubah jadwal: baris yang identik (hari, slot, ruangan, tutor) dipertahankan; baris yang ditutup juga menghapus Libur/Postpone/pengganti miliknya dengan tanggal ≥ tanggal berlaku (tercatat di audit). Tanggal berlaku minimal = `valid_from` terbaru; baris yang mulai tepat di tanggal itu dihapus, bukan ditutup.
+- Validasi A5 mengabaikan booking pengganti milik kelas itu sendiri (supaya "Pindah ruangan" tidak memblokir tambah siswa).
+- Tambah/ubah siswa divalidasi terhadap jadwal yang berlaku mulai hari ini (atau tanggal mulai kelas jika di masa depan).
+- Pengganti Postpone: admin boleh mengisi tanggal lampau (konsisten dengan izin admin mencatat Libur/Postpone lampau); tutor tidak.
+- Tutor tidak bisa membatalkan booking/skip yang slotnya sudah lewat (konsisten dengan aturan membuat skip).
+- Pembatalan booking oleh tutor: booking `temporary` miliknya = `tutor_id` dirinya (meniru ERP); skip = `created_by` dirinya (PRD).
+- Panel rekomendasi tanpa ruangan melewati cek ruangan/kapasitas (flag `room_optional`), cek lain tetap sama dengan validasi simpan.
+- Menonaktifkan tutor/ruangan/siswa ditolak bila masih dipakai kelas aktif; mengubah gender tutor dicek terhadap aturan preferensinya.
+- Daftar Postpone di dashboard dimuat hanya saat diklik (`?postpone=1`) agar tampilan default tetap 6 query.
+- Ikon Lucide dipakai lewat satu sprite SVG per halaman (`<use>`), dan sel grid ditulis tanpa indentasi, agar HTML grid 60 tutor tetap ringan.
+- Tooltip sel kelas di grid availability hanya menampilkan nama siswa untuk admin dan tutor kelas itu.
+- Ganti password menolak password baru yang sama dengan yang lama; panjang password maks 72 (batas bcrypt).
+- CSV audit menetralkan sel yang diawali `= + - @` (cegah formula injection di Excel).
+- (Revisi) Generator UI/UX Pro Max akhirnya dijalankan oleh user; hasil + override PRD dicatat di `design-system/just-speak-tutor-hub/MASTER.md`. Skill disimpan di `.claude/skills/ui-ux-pro-max`.
+- Tinggi kontrol 36px untuk perangkat mouse (`pointer: fine`) dan 44px untuk layar sentuh: target sentuh 44px PRD tetap berlaku di HP/tablet, dashboard desktop jadi lebih rapat (density 8).
+- Hover tombol utama memakai `#006B52` (gelap: `#33BB9B`) karena `#00A982` + teks putih hanya 3,0:1.
+- (Permintaan user) Warna status grid dibuat lembut: Tersedia = latar #DBEAFE + ikon #1E40AF, Tidak Bersedia = #FEE2E2 + #B91C1C, Sesi Tambahan = #ECFCCB + #3F6212 bergaris lime, Terisi kelas = #475569 + putih; header hari pakai tint sangat muda + garis atas berwarna. Menggantikan blok jenuh di PRD bagian 10 yang dinilai bikin sakit mata; makna warna dan kontras ≥ 4,5:1 tetap.
+- Migrasi Excel: gender tutor/siswa dan jenjang siswa boleh kosong ("Belum diisi", migrasi `001_profil_boleh_kosong.sql`); aturan preferensi gender tidak cocok bila gender belum diketahui. Program kelas hasil impor = `TBD` (Belum ditentukan).
+- Ruangan non-fisik (online/offsite, mis. "Other class") boleh dipakai beberapa kelas di slot yang sama (A4/A5 dan cek booking ruangan hanya untuk ruangan fisik); unique key booking sementara tetap berlaku.
+- Skrip impor `tools/import_excel.php` (CLI, tidak di-upload): 1 kelas = 1 tutor + 1 kelompok siswa; kelas "reguler" menjadi group dengan siswa penanda "<label> (grup)"; baris "shine" & "tutor" di Jadwal Utama dilewati; bentrok diimpor apa adanya dan dilaporkan di `docs/LAPORAN_MIGRASI.md`.
+- (Permintaan user) Nonaktifkan tutor = satu tombol: status tutor `inactive` + akun tidak bisa login + hilang dari grid/pilihan; ditolak bila masih mengajar kelas aktif. Aktifkan kembali memulihkan keduanya (berlaku juga dari halaman Pengguna).
+- (Permintaan admin) Setiap pertemuan reguler default **Skip** (belum konfirmasi) sampai tutor/admin menandai **Attend** (`meeting_confirmations`, migrasi 002). Hanya pertemuan Attend yang mengunci ruangan fisik; selama Skip ruangan boleh dibooking orang lain, dan Attend ditolak bila ruangan sudah dibooking (pakai Postpone → Pindah ruangan). Libur/Postpone, ubah jadwal, dan selesaikan kelas menghapus konfirmasi terkait. Konfirmasi oleh tutor tidak memicu notifikasi admin (terlalu banyak); oleh admin → tutor diberi tahu. Occupancy dashboard belum diubah (pertemuan Skip tetap dihitung terjadwal).
+- Kebutuhan kelas (`needs`): checkbox Proyektor / Sound/speaker / TV / Papan tulis & spidol + teks lain, dicatat per pertemuan Attend dan per booking; ditampilkan di panel "Kebutuhan kelas" halaman Booking ruangan.

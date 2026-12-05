@@ -1,0 +1,10 @@
+htdocs/config.php
+htdocs/app/logs/*.log
+.claude/
+KREDENSIAL_HOSTING.txt
+backups/
+graphify-out/
+kredensial.txt
+.deploy_tmp/
+source/
+docs/LAPORAN_MIGRASI.md
