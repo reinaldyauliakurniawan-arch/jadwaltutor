@@ -128,7 +128,7 @@ test('impor tarif ERP: program baru, tarif berlaku periode berjalan, gaji tetap;
     check(val("SELECT pay_type FROM tutors WHERE id = ?", [$sandy['tutor_id']]) === 'salaried', 'gaji tetap dari ERP');
     $esp = program('ESPF1');
     check(rate_at(load_rates([$rei['tutor_id']]), $rei['tutor_id'], $esp, today()) === 60000.0, 'tarif berlaku hari ini');
-    check(import_erp($admin, $plan)[0] === '0 program baru, 1 tarif tutor berlaku sejak ' . fmt_date(period_range(period_of(today()))[0]) . '.', 'impor ulang tidak menggandakan program');
+    check(import_erp($admin, $plan)[0] === '0 program baru, 1 tarif tutor berlaku sejak ' . fmt_date(IMPORT_RATE_FROM) . '.', 'impor ulang tidak menggandakan program');
 
     // Paket hasil impor (program lama) diganti ke paket ERP: pertemuan periode terbuka ikut, periode terkunci tidak.
     add_package($admin, $a, program('IELTS'), 20, '');
@@ -143,4 +143,13 @@ test('impor tarif ERP: program baru, tarif berlaku periode berjalan, gaji tetap;
     check((int) val('SELECT program_id FROM class_sessions WHERE id = ?', [$a]) === $esp, 'program kelas ikut paket terakhir');
     check(with_fees([row('SELECT a.*, t.pay_type, t.salaried_since, t.salaried_until FROM attendances a JOIN tutors t ON t.id = a.tutor_id WHERE a.id = ?', [$old])])[0]['fee'] === 60000.0, 'fee memakai tarif ERP');
     check(forbidden(fn () => set_package_program($rei, 1, $esp)) && forbidden(fn () => import_erp($rei, $plan)), 'hanya admin');
+});
+
+test('tebak paket ERP dari jenis kelas, jumlah pertemuan, dan jumlah siswa', function () {
+    check(import_guess_package('ESP', 20, 1) === 'ESPPR1', 'ESP 20x 1 siswa = Premium 1 person');
+    check(import_guess_package('ESP', 6, 3) === 'ESPF3', 'ESP 6x 3 siswa = Flash 3');
+    check(import_guess_package('ESP', 24, 1) === 'ESPPR24' && import_guess_package('ESP', 8, 1) === 'ESPF8', 'paket 24x & 8x');
+    check(import_guess_package('IELTS', 10, 2) === 'IELP2', 'IELTS Plus 2');
+    check(import_guess_package('SCH', 6, 1) === 'SCHF', 'Scholarship Flash');
+    check(import_guess_package('ESP', 5, 1) === null && import_guess_package('IELTS', 10, 3) === null && import_guess_package('ESP', 10, 0) === null, 'tidak cocok = tidak ditebak');
 });

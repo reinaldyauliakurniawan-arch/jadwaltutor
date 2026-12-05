@@ -5,6 +5,8 @@ defined('APP') || exit;
 
 const IMPORT_PLACEHOLDER = '/\(grup\)|\bdkk\b|^(EL|IN|PI|JHS|RU|EIBOS|Advance|IN New|IELTS club|Bloomly)( \d+)?$|^(YP|YP2|BS|YBM)\b/i';
 
+const IMPORT_RATE_FROM = '2025-01-01';
+
 /** Siswa sementara: nama grup/"dkk", atau sama dengan nama kelas (mis. kelas institusi yang siswanya dicatat dengan nama kelas). */
 function import_placeholder(string $student, string $className): bool
 {
@@ -113,6 +115,24 @@ function import_merge(array $actor, array $main, int $otherId, string $tab, arra
     q("UPDATE class_sessions SET status = 'inactive', end_date = COALESCE(end_date, CURDATE()), notes = ? WHERE id = ?", [$note, $otherId]);
     audit('update', 'class_session', (string) $otherId, actor_label($actor) . " menggabungkan kelas {$o['name']} ke {$main['name']} (impor spreadsheet)", ['status' => $o['status']], ['status' => 'inactive', 'merged_into' => (int) $main['id']], null);
     $report[] = "Kelas \"{$o['name']}\" (#$otherId) digabung ke kelas ini lalu dinonaktifkan.";
+}
+
+/**
+ * Kode paket ERP dari jenis kelas di tab, jumlah pertemuan paket, dan jumlah siswa (kode dari tools/impor_erp.php),
+ * mis. ESP 20x 1 siswa = ESPPR1 (ESP Premium 1 person). Null = tidak ada paket ERP yang cocok.
+ */
+function import_guess_package(string $family, int $total, int $students): ?string
+{
+    $tier = [6 => 'F', 10 => 'P', 20 => 'PR'][$total] ?? null;
+    return match (true) {
+        $family === 'ESP' && $students === 1 && $total === 8 => 'ESPF8',
+        $family === 'ESP' && $students === 1 && $total === 24 => 'ESPPR24',
+        $tier === null || $students < 1 => null,
+        $family === 'ESP' && $students <= 4 => "ESP$tier$students",
+        $family === 'IELTS' && $students <= 2 => "IEL$tier$students",
+        $family === 'SCH' && $students === 1 => "SCH$tier",
+        default => null,
+    };
 }
 
 /** @return array{0:int,1:list<string>} [id kelas, laporan] */
@@ -253,8 +273,22 @@ function import_tab(array $actor, array $meta, array $t): array
 
     // ---- paket & pertemuan sebelum aplikasi
     if ($t['package']) {
-        insert('class_packages', ['class_session_id' => $classId, 'program_id' => $main['program_id'], 'meetings' => $t['package'], 'notes' => "Impor spreadsheet: tab {$t['tab']}", 'created_by' => $actor['id']]);
-        audit('create', 'class_package', (string) $classId, actor_label($actor) . " mengisi paket kelas {$main['name']} dari impor spreadsheet: +{$t['package']} pertemuan", null, ['meetings' => $t['package']], null);
+        // Jenis kelas di tab lebih bisa dipercaya daripada program kelas di schedulejs (banyak yang masih "ESP" sementara).
+        $programId = (int) (val('SELECT id FROM programs WHERE code = ? AND is_active = 1', [$t['program_code']]) ?? $main['program_id']);
+        if (in_array($t['program_code'], ['ESP', 'IELTS', 'SCH'], true)) {
+            $code = import_guess_package($t['program_code'], (int) $t['total'], count($t['students']));
+            $guess = $code ? val('SELECT id FROM programs WHERE code = ? AND is_active = 1', [$code]) : null;
+            if ($guess) {
+                $programId = (int) $guess;
+                $report[] = "Paket ERP ditebak: " . val('SELECT name FROM programs WHERE id = ?', [$guess]) . " ($code).";
+            } else {
+                $report[] = "PAKET ERP BELUM DITENTUKAN: {$t['program_code']}, {$t['total']} pertemuan, " . count($t['students']) . ' siswa' . ($code ? " (program $code belum diimpor dari ERP)" : '') . '. Ganti program paket di halaman absen kelas.';
+            }
+        }
+        insert('class_packages', ['class_session_id' => $classId, 'program_id' => $programId, 'meetings' => $t['package'], 'notes' => "Impor spreadsheet: tab {$t['tab']}", 'created_by' => $actor['id']]);
+        q('UPDATE class_sessions SET program_id = ? WHERE id = ?', [$programId, $classId]); // program kelas = program paket terakhir
+        $main['program_id'] = $programId;
+        audit('create', 'class_package', (string) $classId, actor_label($actor) . " mengisi paket kelas {$main['name']} dari impor spreadsheet: +{$t['package']} pertemuan", null, ['meetings' => $t['package'], 'program_id' => $programId], null);
     }
     if ($t['meetings_before'] !== null) {
         q('UPDATE class_sessions SET meetings_before = ? WHERE id = ?', [$t['meetings_before'], $classId]);
@@ -330,7 +364,9 @@ function import_erp(array $actor, string $json): array
     if (!is_array($plan) || !isset($plan['programs'], $plan['rates'], $plan['salaried'])) {
         throw new Invalid(['File bukan rencana tarif ERP yang valid (buat dengan tools/impor_erp.php).']);
     }
-    $from = period_range(period_of(today()))[0]; // berlaku sejak awal periode gaji berjalan
+    // Berlaku jauh ke belakang: pertemuan lama yang telat ditandatangani masuk periode berjalan tapi bertanggal lama;
+    // periode lama sudah terkunci dengan fee beku, jadi tidak ikut berubah.
+    $from = IMPORT_RATE_FROM;
     return tx(function () use ($actor, $plan, $from) {
         $report = [];
         $newPrograms = 0;
