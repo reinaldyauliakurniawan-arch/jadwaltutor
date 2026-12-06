@@ -31,7 +31,7 @@ $repFields = function (string $prefix) use ($slots, $rooms) {
   <?php if ($isAdmin): ?>
     <form method="get" class="row">
       <input type="hidden" name="week" value="<?= e($week) ?>">
-      <label class="field"><span>Tutor</span>
+      <label class="field field-inline"><span>Tutor</span>
         <select name="tutor" data-autosubmit><?php foreach ($tutors as $t): ?><option value="<?= (int) $t['id'] ?>"<?= selected($t['id'], $tutorId) ?>><?= e($t['name']) ?><?= $t['status'] !== 'active' ? ' (nonaktif)' : '' ?></option><?php endforeach ?></select>
       </label>
       <button class="btn">Tampilkan</button>

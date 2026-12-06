@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = take_flash();
 ?>
 <!doctype html>
-<html lang="id">
+<html lang="id"<?= theme_attr() ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,10 +24,7 @@ $flash = take_flash();
 <body class="auth-page">
 <main class="auth-card">
   <div class="logo">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="<?= e(asset('brand/logo-just-speak-white.png')) ?>">
-      <img src="<?= e(asset('brand/logo-just-speak.png')) ?>" alt="Just Speak" width="237" height="80">
-    </picture>
+    <?= brand_logo(237, 80) ?>
   </div>
   <h1 class="h2">Masuk ke Tutor Hub</h1>
   <?php if ($flash): ?><div class="alert alert-<?= e($flash['type']) ?>" role="status"><?= e($flash['msg']) ?></div><?php endif ?>

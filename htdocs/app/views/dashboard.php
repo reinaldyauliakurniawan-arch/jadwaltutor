@@ -104,12 +104,12 @@ function bar_svg(?float $v): string
 </section>
 
 <div class="grid-2">
-  <section class="card" aria-labelledby="rank-h">
+  <section class="card" id="ranking" aria-labelledby="rank-h">
     <div class="card-head">
       <h2 id="rank-h">Ranking tutor</h2>
-      <nav class="row" aria-label="Urutan ranking">
-        <a class="btn btn-sm" href="<?= e(url('/dashboard', $q + ['order' => 'desc'])) ?>"<?= $order === 'desc' ? ' aria-current="page"' : '' ?>>Paling laku</a>
-        <a class="btn btn-sm" href="<?= e(url('/dashboard', $q + ['order' => 'asc'])) ?>"<?= $order === 'asc' ? ' aria-current="page"' : '' ?>>Paling kosong</a>
+      <nav class="seg" aria-label="Urutan ranking"><?php /* #ranking: setelah reload tetap di kartu ini, tidak loncat ke atas */ ?>
+        <a href="<?= e(url('/dashboard', $q + ['order' => 'desc'])) ?>#ranking"<?= $order === 'desc' ? ' aria-current="page"' : '' ?>>Paling laku</a>
+        <a href="<?= e(url('/dashboard', $q + ['order' => 'asc'])) ?>#ranking"<?= $order === 'asc' ? ' aria-current="page"' : '' ?>>Paling kosong</a>
       </nav>
     </div>
     <div class="table-wrap">

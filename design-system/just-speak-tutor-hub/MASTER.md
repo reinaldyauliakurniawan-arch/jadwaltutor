@@ -15,17 +15,26 @@ Sumber: generator UI/UX Pro Max (`search.py "internal scheduling dashboard educa
 | Pola "Real-Time / Operations Landing" | Tidak relevan (app internal, bukan landing page) |
 
 ## Gaya
-Minimalism, sudut membulat, bayangan halus, kepadatan tinggi ala dashboard, warna brand Just Speak. Mockup = acuan tata letak, bukan piksel.
+Sejak 6 Des 2026: gaya Apple (macOS System Settings / iOS grouped), skill `apple-look` + `apple-motion` + `impeccable`. Latar abu "grouped" (`--bg #F2F2F7`, gelap `#000`), kartu putih tanpa border (hairline lewat bayangan 0.5 px), sidebar & topbar = material tembus pandang (`--material` + `backdrop-filter`), menu aktif terisi `--brand-700`, tombol "bordered" (`--fill` abu transparan) + primer terisi, tab & pilihan hadir/izin/absen = segmented control (thumb `--thumb`), badge kapsul. Tidak ada label uppercase-tracked dan tidak ada garis warna di satu sisi.
+
+Garis (`--border`, `--border-strong`) sengaja tipis; kedalaman datang dari bayangan (`--shadow-xs` input, `--shadow-sm` kartu). Tabel `.table` dengan > 25 baris otomatis dipaginasi di browser (25/halaman, ikut pencarian `data-filter-table`); nomor halaman tampil sebagai segmented control `.pg`. Tabel berkelompok atau yang sudah dipaginasi server diberi `data-no-paginate`.
+
+Tema: semua warna ditulis sekali sebagai `light-dark(terang, gelap)`; `:root` ikut sistem, `<html data-theme="light|dark">` (dari cookie `theme`, dirender server lewat `theme_attr()`) memaksa salah satu. Tombol ikon bulan/matahari di topbar menggantinya, dengan keterangan saat hover/fokus (`.tip`). Logo pakai `brand_logo()` (dua gambar, CSS menyembunyikan yang tidak cocok).
+
+Liquid Glass (`--glass`, `--glass-thick`, `--glass-edge`, `--glass-blur`) hanya di lapisan fungsional yang mengambang: sidebar (panel kaca mengambang di desktop, drawer di mobile), tombol lonceng/akun/menu di topbar (kapsul kaca, membesar 1.08 saat ditekan), menu akun, autocomplete, dialog. Topbar tidak punya bar padat: konten memudar + blur di bawahnya (scroll edge effect). Kartu, tabel, form tetap padat. Dropdown = pop-up button macOS: tombol terisi `--fill` tanpa border, chevron atas-bawah di kotak 20 px warna brand. Di browser yang mendukung `appearance: base-select` (Chrome/Edge baru) daftar pilihannya menu kaca dengan centang di pilihan aktif dan sorotan brand; browser lain memakai daftar bawaan. Kolom tanggal/jam memakai bentuk yang sama (date picker ringkas): tombol terisi, ikon kalender/jam di kotak brand, segmen yang diedit disorot brand. Kalender bawaan browser diganti popover kaca `.dp` (app.js) untuk mouse/trackpad: bulan + panah, hari Senin–Minggu, hari ini hijau, terpilih isian brand, menghormati `min`/`max`, keyboard Alt+↓ lalu panah/PageUp/PageDown/Enter. Di layar sentuh tetap picker bawaan HP. Dropdown dengan > 10 pilihan (tutor, siswa, program, dst.) bisa dicari: klik atau ketik huruf membuka panel kaca `.sp` dengan kolom "Cari…" di atas daftar (app.js); `<select>` aslinya tetap menyimpan nilai, jadi `data-autosubmit` dan form jalan seperti biasa. Label filter yang sebaris dengan tombol memakai `.field-inline` (label di kiri) supaya tidak turun sendiri. Kolom jam masih memakai picker bawaan. Mockup = acuan tata letak, bukan piksel.
 
 ## Token (semua ada di `htdocs/assets/app.css` `:root`, tanpa hex mentah di template)
 
 | Token | Terang | Gelap | Pakai |
 | --- | --- | --- | --- |
-| `--brand-500` | `#00A982` | `#00A982` | logo, menu aktif, ikon, cincin fokus, garis grafik, angka KPI ≥ 24 px |
-| `--brand-700` | `#008566` | `#00A982` | latar tombol utama, link (4,62:1 di putih) |
+| `--brand-500` | `#00A982` | `#3CDDB2` (mint, hue sama; ≈10:1 di hitam) | logo, menu aktif, ikon, cincin fokus, garis grafik, angka KPI ≥ 24 px |
+| `--brand-700` | `#008566` | `#3CDDB2` (teks di atasnya `#03140F`) | latar tombol utama, link (4,62:1 di putih) |
 | `--on-brand` | `#FFFFFF` | `#0F172A` | teks di atas tombol utama |
-| `--bg` | `#F8FAFC` | `#0F172A` | latar halaman |
-| `--surface` | `#FFFFFF` | `#1B2336` | kartu, latar utama |
+| `--bg` | `#F2F2F7` | `#000000` | latar halaman |
+| `--surface` | `#FFFFFF` | `#1C1C1E` | kartu, latar utama |
+| `--fill` / `--fill-2` | abu 12 % / 20 % | abu 24 % / 36 % | latar tombol, track segmented, hover |
+| `--material` | putih 72 % | `#1C1C1E` 72 % | sidebar, topbar, menu (dengan blur) |
+| `--text-muted` | `#5E5E63` (5,8:1 di `--bg`) | `#A1A1A6` (6,6:1) | teks sekunder |
 | `--accent` | `#95D001` | `#95D001` | KHUSUS "Sesi Tambahan", ikon `#1E293B` di atasnya |
 | `--st-available-bg` / `-fg` | `#DBEAFE` / `#1E40AF` | `#1E3352` / `#BFDBFE` | Tersedia (latar lembut + ikon gelap) |
 | `--st-unavailable-bg` / `-fg` | `#FEE2E2` / `#B91C1C` | `#3F1D24` / `#FECACA` | Tidak Bersedia |
@@ -35,13 +44,13 @@ Minimalism, sudut membulat, bayangan halus, kepadatan tinggi ala dashboard, warn
 Status selalu disertai ikon/teks, tidak hanya warna.
 
 ## Tipografi
-Inter 400/500/600/700 (Google Fonts), fallback `system-ui, sans-serif`. `tabular-nums` di tabel, grid, angka dashboard.
+SF Pro di perangkat Apple (`-apple-system`), Inter (Google Fonts) di Windows/Android. Tracking ikut ukuran: judul -0.022em, body -0.006em. `tabular-nums` di tabel, grid, angka dashboard.
 
 ## Bentuk
-Radius 6 px sel grid & badge · 8 px tombol & input · 12 px kartu · 16 px modal. `shadow-sm` kartu, `shadow-md` dropdown/popover/modal; tanpa bayangan di sel tabel/grid dan tombol.
+Radius 7 px sel grid · 10 px tombol & input · 16 px kartu · 22 px modal · kapsul untuk badge/chip. `shadow-sm` kartu, `shadow-md` menu/popover/modal/drawer.
 
 ## Gerak
-Hanya transisi hover/focus 150–200 ms; `prefers-reduced-motion` mematikan transisi.
+Satu kurva: `--spring` (spring critically damped, response 0.35 s, 400 ms, tanpa overshoot). Tombol mengecil 0.96 saat ditekan; dialog muncul seperti sheet (skala + blur, keluar lebih cepat di jalur sama); menu akun & autocomplete muncul dari pemicunya; drawer mobile = panel kaca mengambang; perpindahan halaman = View Transitions (sidebar & topbar diam, konten cross-fade). `prefers-reduced-motion` mematikan semua gerak, `prefers-reduced-transparency` membuat material padat, `prefers-contrast: more` menebalkan garis.
 
 ## Ikon
 SVG inline Lucide, hanya yang dipakai, di `htdocs/app/views/icons.php`.

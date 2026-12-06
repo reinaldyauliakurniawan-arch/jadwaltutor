@@ -13,6 +13,20 @@ function asset(string $path): string
     return BASE_PATH . '/assets/' . $path . (is_file($file) ? '?v=' . filemtime($file) : '');
 }
 
+/** Tema pilihan pengguna (cookie dari tombol di topbar); kosong = ikut sistem. */
+function theme_attr(): string
+{
+    $t = $_COOKIE['theme'] ?? '';
+    return in_array($t, ['light', 'dark'], true) ? " data-theme=\"$t\"" : '';
+}
+
+/** Logo terang + putih; CSS menampilkan yang cocok dengan tema efektif. */
+function brand_logo(int $w, int $h): string
+{
+    return '<img class="logo-light" src="' . e(asset('brand/logo-just-speak.png')) . "\" alt=\"Just Speak\" width=\"$w\" height=\"$h\">"
+        . '<img class="logo-dark" src="' . e(asset('brand/logo-just-speak-white.png')) . "\" alt=\"Just Speak\" width=\"$w\" height=\"$h\">";
+}
+
 function redirect(string $path, array $query = []): never
 {
     header('Location: ' . url($path, $query), true, 303);

@@ -29,7 +29,7 @@ $pretty = fn ($v) => $v === null ? '—' : json_encode($v, JSON_PRETTY_PRINT | J
 <section class="card">
   <p class="muted"><?= e(fmt_num($total, 0)) ?> entri</p>
   <div class="table-wrap mt">
-    <table class="table">
+    <table class="table" data-no-paginate>
       <thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Ringkasan</th><th><span class="sr-only">Detail</span></th></tr></thead>
       <tbody>
       <?php if (!$items): ?><tr><td colspan="5" class="empty">Tidak ada entri.</td></tr><?php endif ?>

@@ -20,7 +20,7 @@ $flash = take_flash();
 $secret = take_secret();
 ?>
 <!doctype html>
-<html lang="id"<?= ($_COOKIE['nav'] ?? '') === 'c' ? ' class="nav-collapsed"' : '' ?>>
+<html lang="id"<?= ($_COOKIE['nav'] ?? '') === 'c' ? ' class="nav-collapsed"' : '' ?><?= theme_attr() ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,10 +38,7 @@ $secret = take_secret();
 <div class="shell">
   <nav class="sidebar" id="sidebar" aria-label="Menu utama">
     <a class="logo" href="<?= e(url('/')) ?>">
-      <picture class="logo-full">
-        <source media="(prefers-color-scheme: dark)" srcset="<?= e(asset('brand/logo-just-speak-white.png')) ?>">
-        <img src="<?= e(asset('brand/logo-just-speak.png')) ?>" alt="Just Speak" width="95" height="32">
-      </picture>
+      <span class="logo-full"><?= brand_logo(95, 32) ?></span>
       <img class="logo-mark" src="<?= e(asset('brand/logomark.png')) ?>" alt="Just Speak" width="32" height="32">
     </a>
     <ul class="nav">
@@ -56,6 +53,10 @@ $secret = take_secret();
       <button type="button" class="btn btn-icon menu-toggle" aria-controls="sidebar" aria-expanded="false" aria-label="Menu"><?= icon('menu') ?></button>
       <a class="mobile-logo" href="<?= e(url('/')) ?>"><img src="<?= e(asset('brand/logomark.png')) ?>" alt="Just Speak" width="32" height="32"></a>
       <h1><?= e($title) ?></h1>
+      <button type="button" class="btn btn-icon theme-toggle" data-theme-toggle>
+        <span class="when-light"><?= icon('moon') ?><span class="tip">Ganti ke mode gelap</span></span>
+        <span class="when-dark"><?= icon('sun') ?><span class="tip">Ganti ke mode terang</span></span>
+      </button>
       <a class="btn btn-icon bell" href="<?= e(url('/notifikasi')) ?>" aria-label="Notifikasi<?= $unread ? ", $unread belum dibaca" : '' ?>">
         <?= icon('bell') ?><?php if ($unread): ?><span class="count" aria-hidden="true"><?= $unread > 99 ? '99+' : $unread ?></span><?php endif ?>
       </a>

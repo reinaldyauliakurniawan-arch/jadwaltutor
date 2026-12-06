@@ -33,6 +33,17 @@
     syncToggle();
   }
 
+  // Tema terang/gelap: disimpan di cookie supaya server merender data-theme sejak awal (tanpa kedip).
+  var themeBtn = $('[data-theme-toggle]');
+  if (themeBtn) themeBtn.addEventListener('click', function () {
+    var dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var next = dark ? 'light' : 'dark';
+    document.cookie = 'theme=' + next + '; path=/; max-age=31536000; SameSite=Lax';
+    var apply = function () { root.dataset.theme = next; };
+    if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(apply);
+    else apply();
+  });
+
   // Konfirmasi aksi
   document.addEventListener('submit', function (e) {
     var msg = e.target.getAttribute('data-confirm');
@@ -72,13 +83,7 @@
       $$('[data-day]', grid).forEach(function (el) { el.classList.toggle('day-hidden', d !== '' && el.dataset.day !== d); });
       grid.classList.toggle('grid-oneday', d !== '');
     };
-    if (fd) {
-      fd.addEventListener('change', showDay);
-      if (window.matchMedia('(max-width: 767px)').matches) {
-        fd.value = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][new Date().getDay()];
-        showDay();
-      }
-    }
+    if (fd) fd.addEventListener('change', showDay); // default Semua hari di semua ukuran layar
 
     var ORDER = ['', 'available', 'not_available'];
     var LABEL = { '': 'Belum diisi', available: 'Tersedia', not_available: 'Tidak Bersedia' };
@@ -265,8 +270,33 @@
   });
 })();
 document.addEventListener('change', function (e) {
-  if (e.target.matches('[data-autosubmit]')) e.target.form.submit();
+  if (e.target.matches('[data-autosubmit]')) e.target.form.requestSubmit(); // requestSubmit: event submit tetap jalan (simpan posisi scroll)
 });
+
+// ---- Filter/tab/urutan yang memuat ulang halaman yang sama (GET ke path sama): kembali ke posisi scroll semula, tidak loncat ke atas
+(function () {
+  var KEY = 'keepScroll';
+  try {
+    var s = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    sessionStorage.removeItem(KEY);
+    if (s && s.path === location.pathname && !location.hash) window.scrollTo(0, s.y);
+  } catch (err) { /* sessionStorage diblokir: biarkan perilaku biasa */ }
+  var keep = function (url) {
+    if (url.origin !== location.origin || url.pathname !== location.pathname || url.hash) return;
+    try { sessionStorage.setItem(KEY, JSON.stringify({ path: url.pathname, y: window.scrollY })); } catch (err) {}
+  };
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || a.target || a.hasAttribute('download')) return;
+    if (a.closest('.pager, .sidebar')) return; // ganti halaman tabel: mulai dari atas memang benar
+    keep(new URL(a.href));
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || (f.method || 'get').toLowerCase() !== 'get') return;
+    keep(new URL(f.action || location.href));
+  });
+})();
 document.addEventListener('input', function (e) {
   var id = e.target.getAttribute('data-filter-table');
   if (!id) return;
@@ -283,3 +313,283 @@ document.addEventListener('input', function (e) {
   var none = document.querySelector('#' + id + ' [data-room-none]');
   if (none) none.hidden = shown > 0;
 });
+
+// ---- Kalender popover ala macOS untuk <input type="date"> (mouse/trackpad). Kalender bawaan browser tidak bisa
+// di-styling, jadi diganti; input aslinya tetap (bisa diketik, nilai form sama). Di layar sentuh pakai picker bawaan HP.
+(function () {
+  if (!window.matchMedia('(pointer: fine)').matches || !HTMLElement.prototype.showPopover) return;
+  var MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  var DOW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  var parse = function (s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+  var chev = function (d) { return '<svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-' + d + '"/></svg>'; };
+  var dp = document.createElement('div'), input = null, view = null, closedAt = 0;
+  dp.className = 'dp';
+  dp.popover = 'auto';
+  dp.setAttribute('role', 'dialog');
+  dp.setAttribute('aria-label', 'Pilih tanggal');
+  document.body.appendChild(dp);
+  var allowed = function (v) { return !(input.min && v < input.min) && !(input.max && v > input.max); };
+
+  // Grid 6 minggu mulai Senin; mengembalikan tombol hari yang harus menerima fokus.
+  var render = function (focusIso) {
+    var y = view.getFullYear(), m = view.getMonth(), today = iso(new Date());
+    var start = new Date(y, m, 1);
+    start.setDate(1 - (start.getDay() + 6) % 7);
+    var html = '<div class="dp-head"><span class="dp-title" aria-live="polite">' + MONTHS[m] + ' ' + y + '</span>'
+      + '<button type="button" class="dp-nav" data-nav="-1" aria-label="Bulan sebelumnya">' + chev('left') + '</button>'
+      + '<button type="button" class="dp-nav" data-nav="1" aria-label="Bulan berikutnya">' + chev('right') + '</button></div><div class="dp-grid">';
+    DOW.forEach(function (d) { html += '<span class="dp-dow" aria-hidden="true">' + d + '</span>'; });
+    for (var i = 0; i < 42; i++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), v = iso(d);
+      html += '<button type="button" tabindex="-1" class="dp-day' + (d.getMonth() !== m ? ' dp-out' : '') + (v === today ? ' dp-today' : '') + '" data-date="' + v + '"'
+        + (v === input.value ? ' aria-pressed="true"' : '') + (allowed(v) ? '' : ' disabled')
+        + ' aria-label="' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + '">' + d.getDate() + '</button>';
+    }
+    html += '</div><div class="dp-foot"><button type="button" class="btn btn-sm" data-date="' + today + '"' + (allowed(today) ? '' : ' disabled') + '>Hari ini</button></div>';
+    dp.innerHTML = html;
+    var f = dp.querySelector('.dp-day[data-date="' + focusIso + '"]:not([disabled])') || dp.querySelector('.dp-day[aria-pressed]') || dp.querySelector('.dp-today:not(.dp-out)') || dp.querySelector('.dp-day:not(.dp-out):not([disabled])');
+    if (f) f.tabIndex = 0;
+    return f;
+  };
+  var place = function () {
+    var r = input.getBoundingClientRect(), w = dp.offsetWidth, h = dp.offsetHeight;
+    var below = r.bottom + 6 + h <= innerHeight - 8 || r.top - h - 6 < 8;
+    dp.style.left = Math.min(Math.max(8, r.left), innerWidth - w - 8) + 'px';
+    dp.style.top = (below ? r.bottom + 6 : r.top - h - 6) + 'px';
+    dp.style.transformOrigin = (below ? 'top' : 'bottom') + ' left';
+  };
+  var open = function (inp, focusGrid) {
+    input = inp;
+    var cur = parse(inp.value) || new Date();
+    view = new Date(cur.getFullYear(), cur.getMonth(), 1);
+    // Di dalam <dialog> modal, sisa halaman inert: kalender harus berada di dialog itu.
+    var host = inp.closest('dialog') || document.body;
+    if (dp.parentNode !== host) host.appendChild(dp);
+    var f = render();
+    dp.showPopover();
+    place();
+    if (focusGrid && f) f.focus({ preventScroll: true });
+  };
+  var pick = function (v) {
+    input.value = v;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    dp.hidePopover();
+    input.focus({ preventScroll: true });
+  };
+
+  document.addEventListener('click', function (e) {
+    var inp = e.target.closest && e.target.closest('input[type="date"]');
+    if (!inp || inp.disabled || inp.readOnly) return;
+    e.preventDefault(); // jangan buka kalender bawaan
+    if (Date.now() - closedAt < 250 && input === inp) return; // klik kedua pada input = tutup
+    open(inp, false);
+  });
+  document.addEventListener('keydown', function (e) {
+    var inp = e.target.closest && e.target.closest('input[type="date"]');
+    if (inp && e.altKey && e.key === 'ArrowDown') { e.preventDefault(); open(inp, true); }
+  });
+  document.addEventListener('input', function (e) {
+    if (e.target !== input || !dp.matches(':popover-open')) return;
+    var d = parse(input.value);
+    if (d) { view = new Date(d.getFullYear(), d.getMonth(), 1); render(); }
+  });
+  dp.addEventListener('toggle', function (e) { if (e.newState === 'closed') closedAt = Date.now(); });
+  dp.addEventListener('click', function (e) {
+    var nav = e.target.closest('[data-nav]'), day = e.target.closest('[data-date]');
+    if (nav) {
+      var n = nav.dataset.nav, had = dp.contains(document.activeElement);
+      view = new Date(view.getFullYear(), view.getMonth() + +n, 1);
+      render();
+      if (had) dp.querySelector('[data-nav="' + n + '"]').focus();
+    } else if (day && !day.disabled) pick(day.dataset.date);
+  });
+  dp.addEventListener('keydown', function (e) {
+    var b = e.target.closest('.dp-day');
+    if (!b) return;
+    var d = parse(b.dataset.date), step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (step) d.setDate(d.getDate() + step);
+    else if (e.key === 'PageUp' || e.key === 'PageDown') d.setMonth(d.getMonth() + (e.key === 'PageUp' ? -1 : 1));
+    else return;
+    e.preventDefault();
+    view = new Date(d.getFullYear(), d.getMonth(), 1);
+    var f = render(iso(d));
+    if (f) f.focus();
+  });
+  // Posisi fixed: tutup saat halaman di-scroll atau ukuran berubah supaya tidak melayang terlepas dari input.
+  window.addEventListener('scroll', function (e) { if (dp.matches(':popover-open') && !dp.contains(e.target)) dp.hidePopover(); }, true);
+  window.addEventListener('resize', function () { if (dp.matches(':popover-open')) dp.hidePopover(); });
+})();
+
+// ---- Dropdown panjang (> 10 pilihan) bisa dicari: klik/Enter/Spasi/ketik huruf membuka panel kaca dengan kolom cari.
+// <select> aslinya tetap dipakai form (nilai, change, data-autosubmit). Layar sentuh tetap memakai picker bawaan.
+(function () {
+  if (!window.matchMedia('(pointer: fine)').matches || !HTMLElement.prototype.showPopover) return;
+  var MIN = 10;
+  var pop = document.createElement('div'), sel = null, items = [], active = -1, closedAt = 0;
+  pop.className = 'sp';
+  pop.popover = 'auto';
+  pop.innerHTML = '<input type="search" class="sp-q" placeholder="Cari…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="sp-list" aria-autocomplete="list">'
+    + '<ul class="sp-list" id="sp-list" role="listbox"></ul><p class="sp-none" hidden>Tidak ada yang cocok</p>';
+  document.body.appendChild(pop);
+  var q = pop.querySelector('.sp-q'), list = pop.querySelector('.sp-list'), none = pop.querySelector('.sp-none');
+  var searchable = function (s) { return s && !s.multiple && s.size <= 1 && !s.disabled && s.options.length > MIN; };
+
+  var highlight = function (i) {
+    if (!items.length) { active = -1; q.removeAttribute('aria-activedescendant'); return; }
+    active = Math.max(0, Math.min(i, items.length - 1));
+    items.forEach(function (li, j) { li.classList.toggle('is-active', j === active); });
+    q.setAttribute('aria-activedescendant', items[active].id);
+    items[active].scrollIntoView({ block: 'nearest' });
+  };
+  var render = function () {
+    var t = q.value.trim().toLowerCase(), cur = 0;
+    list.textContent = '';
+    items = [];
+    Array.prototype.forEach.call(sel.options, function (o, i) {
+      if (o.disabled || o.hidden || (t && o.text.toLowerCase().indexOf(t) < 0)) return;
+      var li = document.createElement('li');
+      li.id = 'sp-' + i;
+      li.dataset.i = i;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', o.selected ? 'true' : 'false');
+      li.textContent = o.text;
+      if (o.selected) cur = items.length;
+      list.appendChild(li);
+      items.push(li);
+    });
+    none.hidden = items.length > 0;
+    highlight(t ? 0 : cur);
+  };
+  var place = function () {
+    var r = sel.getBoundingClientRect(), w = Math.max(r.width, 260), h = pop.offsetHeight;
+    var below = r.bottom + 6 + h <= innerHeight - 8 || r.top - h - 6 < 8;
+    pop.style.width = w + 'px';
+    pop.style.left = Math.min(Math.max(8, r.left), innerWidth - w - 8) + 'px';
+    pop.style.top = (below ? r.bottom + 6 : r.top - h - 6) + 'px';
+    pop.style.transformOrigin = (below ? 'top' : 'bottom') + ' left';
+  };
+  var open = function (s, seed) {
+    sel = s;
+    var host = s.closest('dialog') || document.body; // di dalam dialog modal, sisa halaman inert
+    if (pop.parentNode !== host) host.appendChild(pop);
+    q.value = seed || '';
+    q.setAttribute('aria-label', 'Cari ' + ((s.labels && s.labels[0] && s.labels[0].textContent.trim()) || 'pilihan'));
+    render();
+    pop.showPopover();
+    place();
+    q.focus({ preventScroll: true });
+  };
+  var choose = function (li) {
+    var i = +li.dataset.i;
+    pop.hidePopover();
+    sel.focus({ preventScroll: true });
+    if (sel.selectedIndex === i) return;
+    sel.selectedIndex = i;
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+
+  document.addEventListener('mousedown', function (e) {
+    var s = e.target.closest && e.target.closest('select');
+    if (!searchable(s) || e.button !== 0) return;
+    e.preventDefault(); // jangan buka daftar bawaan
+    s.focus({ preventScroll: true });
+  }, true);
+  document.addEventListener('click', function (e) { // buka saat click: kalau saat mousedown, pointerup menutupnya lagi (light dismiss)
+    var s = e.target.closest && e.target.closest('select');
+    if (!searchable(s) || e.button !== 0) return;
+    if (Date.now() - closedAt < 300 && sel === s) return; // klik kedua = tutup
+    open(s, '');
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    var s = e.target;
+    if (s.tagName !== 'SELECT' || !searchable(s) || e.ctrlKey || e.metaKey) return;
+    var printable = e.key.length === 1 && e.key !== ' ';
+    if (printable || e.key === 'Enter' || e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) {
+      e.preventDefault();
+      open(s, printable ? e.key : '');
+    }
+  }, true);
+  q.addEventListener('input', render);
+  q.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); highlight(active + (e.key === 'ArrowDown' ? 1 : -1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (items[active]) choose(items[active]); }
+    else if (e.key === 'Tab') pop.hidePopover();
+  });
+  list.addEventListener('mousedown', function (e) { e.preventDefault(); }); // fokus tetap di kolom cari
+  list.addEventListener('click', function (e) { var li = e.target.closest('li'); if (li) choose(li); });
+  list.addEventListener('mousemove', function (e) { var li = e.target.closest('li'); if (li && items.indexOf(li) !== active) { active = items.indexOf(li); items.forEach(function (x, j) { x.classList.toggle('is-active', j === active); }); } });
+  pop.addEventListener('toggle', function (e) {
+    if (e.newState !== 'closed') return;
+    closedAt = Date.now();
+    if (pop.contains(document.activeElement) && sel) sel.focus({ preventScroll: true }); // Esc: kembali ke dropdown
+  });
+  window.addEventListener('scroll', function (e) { if (pop.matches(':popover-open') && !pop.contains(e.target)) pop.hidePopover(); }, true);
+  window.addEventListener('resize', function () { if (pop.matches(':popover-open')) pop.hidePopover(); });
+})();
+
+// ---- Pagination tabel panjang (di browser): 25 baris per halaman, ikut hasil pencarian data-filter-table.
+// Tabel berkelompok atau yang sudah dipaginasi server pakai data-no-paginate.
+(function () {
+  var SIZE = 25;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var chev = function (d) { return '<svg class="icon icon-sm" aria-hidden="true"><use href="#i-chevron-' + d + '"/></svg>'; };
+  Array.prototype.forEach.call(document.querySelectorAll('table.table:not([data-no-paginate])'), function (table) {
+    var body = table.tBodies[0];
+    if (!body || body.rows.length <= SIZE) return;
+    var wrap = table.closest('.table-wrap') || table, page = 0;
+    var nav = document.createElement('nav');
+    nav.className = 'pager';
+    nav.setAttribute('aria-label', 'Halaman tabel');
+    nav.innerHTML = '<span class="pager-info" aria-live="polite"></span><div class="pg"></div>';
+    wrap.after(nav);
+    var info = nav.firstChild, pg = nav.lastChild;
+
+    var button = function (html, p, label, current, disabled) {
+      return '<button type="button" data-page="' + p + '" aria-label="' + label + '"' + (current ? ' aria-current="page"' : '') + (disabled ? ' disabled' : '') + '>' + html + '</button>';
+    };
+    var render = function () {
+      var rows = Array.prototype.filter.call(body.rows, function (r) { return !r.hidden; });
+      var pages = Math.max(1, Math.ceil(rows.length / SIZE));
+      page = Math.min(page, pages - 1);
+      Array.prototype.forEach.call(body.rows, function (r) { r.classList.remove('pg-off'); });
+      rows.forEach(function (r, i) { if (Math.floor(i / SIZE) !== page) r.classList.add('pg-off'); });
+      nav.hidden = pages < 2;
+      info.textContent = (page * SIZE + 1) + '–' + Math.min(rows.length, (page + 1) * SIZE) + ' dari ' + rows.length;
+      // Nomor: semua kalau ≤ 7 halaman; selain itu awal, akhir, dan tetangga halaman aktif, sisanya "…"
+      var html = button(chev('left'), page - 1, 'Halaman sebelumnya', false, page === 0), last = -1;
+      for (var i = 0; i < pages; i++) {
+        if (!(pages <= 7 || i === 0 || i === pages - 1 || Math.abs(i - page) <= 1 || (page < 3 && i < 4) || (page > pages - 4 && i > pages - 5))) continue;
+        if (i - last > 1) html += '<span class="pg-gap" aria-hidden="true">…</span>';
+        html += button(i + 1, i, 'Halaman ' + (i + 1), i === page, false);
+        last = i;
+      }
+      pg.innerHTML = html + button(chev('right'), page + 1, 'Halaman berikutnya', false, page === pages - 1);
+    };
+    pg.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-page]');
+      if (!b || b.disabled || b.hasAttribute('aria-current')) return;
+      page = +b.dataset.page;
+      render();
+      var target = table.closest('.card') || wrap;
+      if (target.getBoundingClientRect().top < 0) target.scrollIntoView({ behavior: reduce.matches ? 'auto' : 'smooth', block: 'start' });
+      // Tombol dibuat ulang: kembalikan fokus ke kontrol yang sama (atau halaman aktif kalau kontrol itu kini nonaktif).
+      var same = pg.querySelector('[aria-label="' + b.getAttribute('aria-label') + '"]:not([disabled])');
+      (same || pg.querySelector('[aria-current]')).focus({ preventScroll: true });
+    });
+    table.pgReset = function () { page = 0; render(); };
+    // Mulai di halaman yang memuat form baris yang dibuka server (gagal validasi) atau baris yang ditautkan (#id).
+    var focusRow = body.querySelector('details[open], [aria-invalid="true"], .field-error, :target');
+    if (focusRow) page = Math.floor(Array.prototype.indexOf.call(body.rows, focusRow.closest('tr')) / SIZE);
+    render();
+  });
+  // Dipasang setelah handler pencarian di atas, jadi baris yang cocok sudah ditandai.
+  document.addEventListener('input', function (e) {
+    var id = e.target.getAttribute('data-filter-table'), box = id && document.getElementById(id);
+    if (!box) return;
+    (box.matches('table') ? [box] : Array.prototype.slice.call(box.querySelectorAll('table'))).forEach(function (t) { if (t.pgReset) t.pgReset(); });
+  });
+})();

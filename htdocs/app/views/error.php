@@ -3,7 +3,7 @@ defined('APP') || exit;
 /** @var int $code @var string $title @var string $msg */
 ?>
 <!doctype html>
-<html lang="id">
+<html lang="id"<?= theme_attr() ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

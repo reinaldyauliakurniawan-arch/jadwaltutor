@@ -55,7 +55,7 @@ $PAYBADGE = ['paid' => 'badge-attend', 'salaried' => 'badge-pindah', 'unpaid' =>
 
   <?php if (!$atts): ?><p class="muted mt">Belum ada absen di periode ini<?= $f['flag'] || $f['tutor_id'] || $f['program_id'] || $f['q'] ? ' untuk filter ini' : '' ?>.</p>
   <?php elseif ($tab === 'ringkasan'): ?>
-    <div class="table-wrap mt"><table class="table">
+    <div class="table-wrap mt"><table class="table" data-no-paginate>
       <thead><tr><th>Tutor</th><th>Program</th><th class="num">Pertemuan</th><th class="num">Fee</th><th>Catatan</th></tr></thead>
       <tbody>
       <?php foreach ($summary as $tid => $t): $first = true; ?>
